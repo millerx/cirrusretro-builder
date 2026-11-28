@@ -32,3 +32,9 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Private Builder working state
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
