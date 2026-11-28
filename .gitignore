@@ -38,3 +38,6 @@ go.work.sum
 *.sqlite-*
 *.db
 *.db-*
+
+# Personal output packs (public reference fixtures are already tracked)
+*.cirruspack

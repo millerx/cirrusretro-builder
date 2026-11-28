@@ -58,6 +58,12 @@ func label(s string) bool { return strings.TrimSpace(s) != "" && utf8.RuneCountI
 
 // Read checks both the ZIP envelope and every referenced byte before returning metadata.
 func Read(name string) (*Manifest, error) {
+	return readPack(name, nil)
+}
+
+// A comparison can reuse native validation for bytes already authenticated in
+// this invocation. Both archives still undergo envelope, CRC and SHA checks.
+func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	f, err := os.Open(name)
 	if err != nil {
 		return nil, err
@@ -137,9 +143,17 @@ func Read(name string) (*Manifest, error) {
 		if fmt.Sprintf("%x", sha256.Sum256(b)) != file.SHA256 {
 			return nil, fmt.Errorf("checksum mismatch for %q", file.Path)
 		}
-		n, err := music.TrackCount(path.Ext(file.Path), b)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", file.Path, err)
+		ext := path.Ext(file.Path)
+		key := file.SHA256 + ext
+		n := profiles[key]
+		if n == 0 {
+			n, err = music.TrackCount(ext, b)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", file.Path, err)
+			}
+			if profiles != nil {
+				profiles[key] = n
+			}
 		}
 		counts[file.Path] = n
 	}

@@ -14,7 +14,7 @@ The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music
 
 Only synthetic or explicitly redistributable fixture music belongs in this public repository. Keep copyrighted music, ROMs, artwork without distribution rights, personal catalogs and generated private packs outside Git. The Builder will work with music files supplied lawfully by the owner, not acquire copyrighted game content automatically.
 
-## Build and verify 0.4.0
+## Build and verify 0.5.0
 
 From the repository root with Go 1.26 or later:
 
@@ -41,3 +41,5 @@ NSF reports header game, artist and copyright. Tagged SPC reports common ID666 f
 See the [metadata provider guide](docs/providers.md) for opt-in NES DAT and curator CSV imports, source assessments, cached provenance and synthetic examples.
 
 The [private curation guide](docs/curation.md) covers SQLite catalog sync, regional matching, ambiguity, manual choices, track titles and explicit source revisions.
+
+The [package generation guide](docs/generation.md) covers private NES-US builds, authored v1 manifests, deterministic output, inspection, revision comparison and incremental validation.

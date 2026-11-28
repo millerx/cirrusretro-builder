@@ -140,6 +140,15 @@ func TestCurationLifecycle(t *testing.T) {
 	if err = SetOmitted(db, item, true); err != nil || view().Items[0].Status != "omitted" {
 		t.Fatal(err)
 	}
+	if err = os.Remove(filepath.Join(dir, "renamed")); err != nil {
+		t.Fatal(err)
+	}
+	sync(a)
+	if view().Items[0].Status != "omitted" {
+		t.Fatal("missing intentionally omitted item lost its omission")
+	}
+	write(t, filepath.Join(dir, "renamed"), data)
+	sync(a)
 	if err = SetOmitted(db, item, false); err != nil || view().Items[0].Status != "matched" {
 		t.Fatal(err)
 	}
