@@ -10,16 +10,18 @@ The Builder is a separate Go CLI that curates and packages retro **music files**
 
 ## Milestones
 
-### B1 — Foundation and interchange contract (0.1.0; next)
+### B1 — Foundation and interchange contract (0.1.0; complete)
 - Establish Go module, minimal CLI, tests, cross-platform CI and initial repo documentation.
 - Specify `.cirruspack` v1 (ZIP + versioned JSON) with explicit required fields, stable identities, format capabilities, checksums, provenance and archive safety limits.
 - Define game → soundtrack → track hierarchy while allowing one multi-track NSF or many individual SPC/VGM files; separate game regional eligibility from music-source provenance.
 - Decide the smallest practical track information needed for faithful mapping, while making missing timing/credits explicit.
 - Ship **synthetic** example fixture package(s), a CLI command to inspect/validate them, negative tests and compatibility documentation.
 - Do not implement live metadata providers, acquisition, SQLite curation workflow, real US catalogs or the iOS importer.
-- **Acceptance:** independently reviewed PR, passing Go tests and CI, reproducible reference fixture, validated contract and clear instructions for future Player implementation; owner performs GitHub merge.
+- **Acceptance:** independently reviewed PR, passing Go tests and CI, reproducible reference fixture, validated contract and clear instructions for future Player implementation; owner performed GitHub merge for B1. Future Builder merges follow AGENTS.md.
 
-### B2 — File scanner and identification (0.2.0; planned)
+B1 merged via PR #1; owner confirmed completion.
+
+### B2 — File scanner and identification (0.2.0; next)
 - Scan user-supplied NSF, SPC and supported raw VGM; inspect contents, detect types and identify track layout and duplicates without full ROMs.
 - Report unsupported variants and missing metadata; retain raw provenance.
 
@@ -43,6 +45,6 @@ The Builder is a separate Go CLI that curates and packages retro **music files**
 - Compatibility guarantees, documentation, recovery and cross-platform binary releases.
 
 ## Cross-project integration gate
-The Player repository independently implements importer and on-device indexing **after B1 contract review and owner merge**. A change that breaks deployed package compatibility requires explicit versioning and a separate Player migration plan.
+The Player repository independently implements importer and on-device indexing **after B1 contract review and merge**. A change that breaks deployed package compatibility requires explicit versioning and a separate Player migration plan.
 
 See [BACKLOG.md](BACKLOG.md) for decisions and risks outside the current milestone.
