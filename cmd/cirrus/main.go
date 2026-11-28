@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 
@@ -12,7 +13,18 @@ import (
 func main() {
 	args := os.Args[1:]
 	if len(args) == 1 && args[0] == "version" {
-		fmt.Println("0.2.0")
+		fmt.Println("0.3.0")
+		return
+	}
+	if len(args) > 0 && args[0] == "provider" {
+		if err := importProvider(args[1:]); err != nil {
+			if err == flag.ErrHelp {
+				fmt.Fprintln(os.Stderr, "usage:", providerUsage)
+				os.Exit(2)
+			}
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	if len(args) == 2 && args[0] == "scan" {
@@ -24,7 +36,7 @@ func main() {
 		return
 	}
 	if len(args) != 2 || (args[0] != "validate" && args[0] != "inspect") {
-		fmt.Fprintln(os.Stderr, "usage: cirrus version | scan DIRECTORY | {validate|inspect} PACK")
+		fmt.Fprintln(os.Stderr, "usage: cirrus version | scan DIRECTORY | provider ... | {validate|inspect} PACK")
 		os.Exit(2)
 	}
 	m, err := pack.Read(args[1])

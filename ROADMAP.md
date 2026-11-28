@@ -25,11 +25,11 @@ B1 merged via PR #1; owner confirmed completion.
 - Scan user-supplied NSF, SPC and supported raw VGM; inspect contents, detect types and identify track layout and duplicates without full ROMs.
 - Report unsupported variants and missing metadata; retain raw provenance.
 
-### B3 — Metadata providers and US release catalog (0.3.0; next)
+### B3 — Metadata providers and US release catalog (0.3.0; complete)
 - Evaluate source licensing, access restrictions, coverage and reconciliation for No-Intro and music-specific catalogs.
 - Introduce opt-in adapters and locally cached, attributable records; start with NES US releases.
 
-### B4 — Matching and curation (0.4.0; planned)
+### B4 — Matching and curation (0.4.0; next)
 - Stable game/music identity, ambiguity reporting, corrections, exceptions, duplicate/revision policy and private working SQLite catalog.
 
 ### B5 — Package generation (0.5.0; planned)
