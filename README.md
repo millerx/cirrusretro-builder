@@ -28,4 +28,4 @@ go build -o cirrus ./cmd/cirrus
 
 Validation exits successfully only after checking the archive, metadata, payloads and track mappings. Inspection prints the validated manifest as JSON. Both commands report failures on stderr and exit with status 1. Invalid command syntax exits with status 2.
 
-To reproduce the two public reference packs, run `python3 examples/generate.py` and `git diff --exit-code -- examples/`. Python is needed only for fixture regeneration. CI runs Go tests, vet, fixture reproduction and cross-compiles the CLI for Linux, macOS and Windows. The owner performs the final GitHub merge.
+To reproduce the two public reference packs, run `python3 examples/generate.py` and `git diff --exit-code -- examples/`. Python is needed only for fixture regeneration. CI runs Go tests, vet, fixture reproduction and cross-compiles the CLI for Linux, macOS and Windows. Builder agents may merge eligible PRs under the quality gates in AGENTS.md; the iPhone Player retains its manual merge policy.
