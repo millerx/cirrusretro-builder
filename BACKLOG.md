@@ -4,7 +4,7 @@ This is a decision and risk inventory, not authority to implement all items. Rec
 
 | Area | Question / planned action |
 | --- | --- |
-| Package specification | In B1 choose manifest/catalog field shapes, JSON Schema versioning, stable IDs, track-index convention, per-file hashes, allowed archive paths and limits. Avoid prematurely supporting every future console. |
+| Package specification | B1 established the v1 contract and B5 generates, inspects and compares packages against it. Larger collections currently require independent namespaces. Avoid prematurely supporting every future console. |
 | Playback durations | Define an optional explicit duration/loop/fade model; distinguish unknown durations from zero and don't infer timing from music-file size. Playback defaults remain a separate Player decision. |
 | US release eligibility | Research reliable regional game catalogs, alternative US titles, multi-region releases and how identical Japanese/US music is matched. Exclude unofficial/prototype releases by default unless curated exception. |
 | Metadata terms | B3 documents six sources in [the assessment](docs/providers.md). Recheck terms before new adapters, live access or export of third-party records. Evaluate soundtrack-edition reconciliation separately. |
@@ -13,6 +13,6 @@ This is a decision and risk inventory, not authority to implement all items. Rec
 | Private working state | B4 uses the ncruces SQLite driver and private working schema 1. Exercise migrations with real historical schemas when the working format evolves. Never make a working database the package interchange contract. |
 | Identity and revisions | B4 persists identity through rename, exact deduplication and explicitly confirmed same-layout replacements. Different subsong layouts require distinct items. Player update/removal semantics remain separate. |
 | ZIP safety | Reject traversal, absolute paths, symlinks, duplicate normalized names, excessive expansion ratios/count/sizes and bad checksums; define deterministic archive creation rules. |
-| Builder portability | Test Linux, macOS and Windows build targets, dependency-free distribution where feasible, and deterministic packaging despite filesystem differences. |
+| Builder portability | CI builds Linux, macOS and Windows targets. B5 tests reproducible output. Cache and pack publication require local hard-link support. Native macOS/Windows runtime acceptance remains future work. |
 | Player integration | Separate iOS milestone for safe ZIP import, transactional library updates, provenance display and compatibility fallback, after B1 is accepted. |
 | Later features | Favoriting, shuffle, repeat, console artwork, visualizations and broader formats are not part of B1. |

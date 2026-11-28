@@ -32,7 +32,7 @@ B1 merged via PR #1; owner confirmed completion.
 ### B4 — Matching and curation (0.4.0; complete)
 - Stable game/music identity, ambiguity reporting, corrections, exceptions, duplicate/revision policy and private working SQLite catalog.
 
-### B5 — Package generation (0.5.0; next)
+### B5 — Package generation (0.5.0; complete)
 - Reproducible console packs with incremental validation and revision comparison; support private NES-US pack creation.
 
 ### B6 — Personal NES-US collection (0.6.0; planned)

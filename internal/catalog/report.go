@@ -158,7 +158,7 @@ FROM items i JOIN versions v ON v.item=i.id AND v.sha=i.current_sha ORDER BY i.i
 		return nil, err
 	}
 	for i := range report.Items {
-		if len(report.Items[i].Paths) == 0 {
+		if len(report.Items[i].Paths) == 0 && report.Items[i].Status != "omitted" {
 			report.Items[i].Status = "missing"
 		}
 	}
