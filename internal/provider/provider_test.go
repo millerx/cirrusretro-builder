@@ -70,3 +70,16 @@ func TestCSV(t *testing.T) {
 		}
 	}
 }
+
+func TestByteOrderMark(t *testing.T) {
+	for _, tc := range []struct{ kind, data string }{{"no-intro", dat}, {"curator", "key,title,region,status\na,A,US,retail\n"}} {
+		withBOM := "\ufeff" + tc.data
+		s, err := Import(tc.kind, input(t, withBOM), "2026-01-01", "Curator", "Private")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.SourceSHA != fmt.Sprintf("%x", sha256.Sum256([]byte(withBOM))) {
+			t.Fatal("digest must retain the BOM")
+		}
+	}
+}

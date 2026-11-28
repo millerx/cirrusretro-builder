@@ -87,6 +87,8 @@ func Import(kind, input, date, source, terms string) (*Snapshot, error) {
 		return nil, fmt.Errorf("metadata exceeds 32 MiB or contains invalid UTF-8")
 	}
 	s := Snapshot{Version: 1, Provider: kind, Platform: "NES", AsOf: date, Source: source, Terms: terms, SourceSHA: fmt.Sprintf("%x", sha256.Sum256(b))}
+	// Keep the digest over the original bytes, including an optional UTF-8 BOM.
+	b = bytes.TrimPrefix(b, []byte("\ufeff"))
 	switch kind {
 	case "no-intro":
 		s.Source = "No-Intro DAT-o-MATIC"
