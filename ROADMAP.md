@@ -21,11 +21,11 @@ The Builder is a separate Go CLI that curates and packages retro **music files**
 
 B1 merged via PR #1; owner confirmed completion.
 
-### B2 — File scanner and identification (0.2.0; next)
+### B2 — File scanner and identification (0.2.0; complete)
 - Scan user-supplied NSF, SPC and supported raw VGM; inspect contents, detect types and identify track layout and duplicates without full ROMs.
 - Report unsupported variants and missing metadata; retain raw provenance.
 
-### B3 — Metadata providers and US release catalog (0.3.0; planned)
+### B3 — Metadata providers and US release catalog (0.3.0; next)
 - Evaluate source licensing, access restrictions, coverage and reconciliation for No-Intro and music-specific catalogs.
 - Introduce opt-in adapters and locally cached, attributable records; start with NES US releases.
 

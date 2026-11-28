@@ -1,4 +1,5 @@
-package pack
+// Package music implements the native payload profiles used by cirruspack v1.
+package music
 
 import (
 	"bytes"
@@ -6,7 +7,10 @@ import (
 	"fmt"
 )
 
-func trackCount(ext string, b []byte) (int, error) {
+const MaxBytes = 8 << 20
+
+// TrackCount validates a payload against the selected v1 extension.
+func TrackCount(ext string, b []byte) (int, error) {
 	le := binary.LittleEndian
 	switch ext {
 	case ".nsf":
@@ -29,7 +33,7 @@ func trackCount(ext string, b []byte) (int, error) {
 			}
 		}
 	case ".spc":
-		if len(b) >= 0x10180 && bytes.HasPrefix(b, []byte("SNES-SPC700 Sound File Data v0.30\x1a\x1a")) && (b[35] == 26 || b[35] == 27) {
+		if len(b) <= MaxBytes && len(b) >= 0x10180 && bytes.HasPrefix(b, []byte("SNES-SPC700 Sound File Data v0.30\x1a\x1a")) && (b[35] == 26 || b[35] == 27) {
 			return 1, nil
 		}
 	case ".vgm":
@@ -42,7 +46,7 @@ func trackCount(ext string, b []byte) (int, error) {
 
 // The initial interchange profile accepts the finite PSG subset of raw VGM 1.00.
 func validVGM(b []byte) bool {
-	if len(b) <= 64 || string(b[:4]) != "Vgm " {
+	if len(b) > MaxBytes || len(b) <= 64 || string(b[:4]) != "Vgm " {
 		return false
 	}
 	word := binary.LittleEndian.Uint32

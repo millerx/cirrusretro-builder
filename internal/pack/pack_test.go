@@ -1,6 +1,8 @@
 package pack
 
 import (
+	"github.com/millerx/cirrusretro-builder/internal/music"
+
 	"archive/zip"
 	"bytes"
 	"encoding/json"
@@ -102,10 +104,10 @@ func TestInvalidPackages(t *testing.T) {
 func TestMusicProfiles(t *testing.T) {
 	spc := make([]byte, 0x10180)
 	copy(spc, "SNES-SPC700 Sound File Data v0.30\x1a\x1a\x1b")
-	if n, err := trackCount(".spc", spc); err != nil || n != 1 {
+	if n, err := music.TrackCount(".spc", spc); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
-	if _, err := trackCount(".spc", spc[:40]); err == nil {
+	if _, err := music.TrackCount(".spc", spc[:40]); err == nil {
 		t.Fatal("short SPC accepted")
 	}
 	for _, name := range []string{"multi-nsf", "single-vgm"} {
@@ -128,7 +130,7 @@ func TestMusicProfiles(t *testing.T) {
 			} else {
 				b[64] = 0x51
 			}
-			if _, err := trackCount(ext, b); err == nil {
+			if _, err := music.TrackCount(ext, b); err == nil {
 				t.Fatal("unsupported chip accepted")
 			}
 		}
