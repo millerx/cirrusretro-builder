@@ -2,6 +2,8 @@
 package pack
 
 import (
+	"github.com/millerx/cirrusretro-builder/internal/music"
+
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
@@ -81,7 +83,7 @@ func Read(name string) (*Manifest, error) {
 	entries := map[string]*zip.File{}
 	var total uint64
 	for _, e := range z.File {
-		limit := uint64(8 << 20)
+		limit := uint64(music.MaxBytes)
 		if e.Name == "manifest.json" {
 			limit = 1 << 20
 		} else if !member.MatchString(e.Name) {
@@ -135,7 +137,7 @@ func Read(name string) (*Manifest, error) {
 		if fmt.Sprintf("%x", sha256.Sum256(b)) != file.SHA256 {
 			return nil, fmt.Errorf("checksum mismatch for %q", file.Path)
 		}
-		n, err := trackCount(path.Ext(file.Path), b)
+		n, err := music.TrackCount(path.Ext(file.Path), b)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", file.Path, err)
 		}

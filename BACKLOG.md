@@ -9,7 +9,7 @@ This is a decision and risk inventory, not authority to implement all items. Rec
 | US release eligibility | Research reliable regional game catalogs, alternative US titles, multi-region releases and how identical Japanese/US music is matched. Exclude unofficial/prototype releases by default unless curated exception. |
 | Metadata terms | Review rights and access terms for No-Intro, SNESmusic.org, VGMRips, VGMPF, VGMdb, MusicBrainz and other candidate sources before automation or redistribution. |
 | Music rights | Music payloads and artwork stay user-supplied and private unless redistributable permission is explicitly verified; synthetic public test fixtures only. |
-| Supported audio types | First pass: existing Player NSF, SPC and supported raw VGM. NSFE, VGZ and additional consoles require explicit Player compatibility verification before packaging. |
+| Supported audio types | B2 scans the established v1 NSF, SPC and raw VGM profiles by signature. Extended SPC tags, legacy text encodings and less certain ID666 layouts remain deferred. NSFE, VGZ and additional consoles require explicit Player compatibility verification before packaging. |
 | Private working state | Choose SQLite driver and migrations when B4 curation needs it. Never make a working database the package interchange contract. |
 | Identity and revisions | Preserve stable game and track identities across correction/repack, including rename/deduplication policy; define update/removal semantics with Player. |
 | ZIP safety | Reject traversal, absolute paths, symlinks, duplicate normalized names, excessive expansion ratios/count/sizes and bad checksums; define deterministic archive creation rules. |

@@ -2,7 +2,7 @@
 
 Cross-platform **Go** CLI for curating and packaging game music collections for [Cirrus Retro on iPhone](https://github.com/millerx/cirrusretro-ios).
 
-The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music files); the Player independently imports and plays them. The [v1 contract](docs/cirruspack-v1.md) and [JSON Schema](schema/manifest-v1.json) define the interchange format for Builder 0.1.0.
+The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music files); the Player independently imports and plays them. The [v1 contract](docs/cirruspack-v1.md) and [JSON Schema](schema/manifest-v1.json) define the interchange format introduced in Builder 0.1.0.
 
 ## Project steering
 
@@ -14,7 +14,7 @@ The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music
 
 Only synthetic or explicitly redistributable fixture music belongs in this public repository. Keep copyrighted music, ROMs, artwork without distribution rights, personal catalogs and generated private packs outside Git. The Builder will work with music files supplied lawfully by the owner, not acquire copyrighted game content automatically.
 
-## Build and verify 0.1.0
+## Build and verify 0.2.0
 
 From the repository root with Go 1.26 or later:
 
@@ -29,3 +29,11 @@ go build -o cirrus ./cmd/cirrus
 Validation exits successfully only after checking the archive, metadata, payloads and track mappings. Inspection prints the validated manifest as JSON. Both commands report failures on stderr and exit with status 1. Invalid command syntax exits with status 2.
 
 To reproduce the two public reference packs, run `python3 examples/generate.py` and `git diff --exit-code -- examples/`. Python is needed only for fixture regeneration. CI runs Go tests, vet, fixture reproduction and cross-compiles the CLI for Linux, macOS and Windows. Builder agents may merge eligible PRs under the quality gates in AGENTS.md; the iPhone Player retains its manual merge policy.
+
+## Scan a private source directory
+
+Run `cirrus scan DIRECTORY` to write one JSON object per non-directory entry to stdout in lexical walk order. Save reports outside the input tree and source control. Each record gives the relative source path, status and detected format when recognized. The scanner reads signatures regardless of filename and shares the package validator's NSF, SPC and raw VGM profiles. It skips links and special entries and reports unrecognized, malformed, oversized and unsupported inputs. Gzip signatures include possible VGZ files and are never decompressed. Read or output failures exit 1 and leave an incomplete stream.
+
+For a supported file, `sha256` covers every source byte, including tags. Select a native track by this digest and a one-based index from 1 through `track_count`. NSF also reports the starting subsong. Byte-identical files point to the first path in `duplicate_of`. These selectors identify exact inputs for curation. A retagged file has a new digest.
+
+NSF reports header game, artist and copyright. Tagged SPC reports common ID666 fields and the artist for recognizable text dates. Ambiguous binary/text fields are preserved in the raw ID666 tail. VGM reports the PSG clock and the header's declared sample count. Display tags trim padding and replace invalid UTF-8. Base64 `raw_tags` preserve original fixed-width bytes. The `missing` list names game, track and artist fields without extracted text. Release region, rights, per-subsong titles and playback duration require separate evidence.
