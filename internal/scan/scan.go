@@ -145,9 +145,9 @@ func inspect(tree fs.FS, rec *Record) error {
 			rec.tag("comment", b[0x7e:0x9e])
 			// ID666 has two overlapping layouts. Only select the text
 			// artist offset when the date carries its textual delimiters.
-			rec.Raw["id666_tail"] = bytes.Clone(b[0x9e : 0xd2+32+2])
+			rec.Raw["id666_tail"] = bytes.Clone(b[0x9e : 0xd3])
 			if b[0xa0] == '/' && b[0xa3] == '/' {
-				rec.tag("artist", b[0xd2:0xf2])
+				rec.tag("artist", b[0xb1:0xd1])
 			}
 		}
 	case "vgm":

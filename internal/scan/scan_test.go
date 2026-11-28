@@ -38,7 +38,8 @@ func TestInventory(t *testing.T) {
 	copy(spc, "SNES-SPC700 Sound File Data v0.30\x1a\x1a\x1a")
 	copy(spc[0x2e:], "Study")
 	copy(spc[0x9e:], "01/01/2020")
-	copy(spc[0xd2:], "Composer")
+	copy(spc[0xb1:0xd1], "Composer")
+	spc[0xd2] = 2 // Emulator identifier, outside the artist field.
 	untagged := bytes.Clone(spc)
 	untagged[35] = 0x1b
 	for name, b := range map[string][]byte{"a.bin": nsf, "b.spc": nsf, "c": vgm, "d": spc, "e": untagged, "f.nsf": {}, "g": nsf[:9], "h": []byte("NSFE"), "i": {0x1f, 0x8b}} {
