@@ -30,6 +30,7 @@ func TestInvalidPackages(t *testing.T) {
 		change       func(*zip.FileHeader, []byte) []byte
 	}
 	tests := []mutation{
+		{"valid-with-descriptors", "", nil},
 		{"traversal", "music/study.nsf", func(h *zip.FileHeader, b []byte) []byte { h.Name = "../study.nsf"; return b }},
 		{"absolute", "music/study.nsf", func(h *zip.FileHeader, b []byte) []byte { h.Name = "/tmp/study.nsf"; return b }},
 		{"symlink", "music/study.nsf", func(h *zip.FileHeader, b []byte) []byte { h.SetMode(os.ModeSymlink | 0777); return b }},
@@ -84,7 +85,14 @@ func TestInvalidPackages(t *testing.T) {
 			if err := os.WriteFile(name, buf.Bytes(), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Read(name); err == nil {
+			_, err := Read(name)
+			if tc.change == nil {
+				if err != nil {
+					t.Fatalf("valid data descriptors rejected: %v", err)
+				}
+				return
+			}
+			if err == nil {
 				t.Fatal("invalid package accepted")
 			}
 		})
@@ -138,5 +146,40 @@ func TestInspectionRoundTrip(t *testing.T) {
 	}
 	if _, err := decode(data); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLocalHeaderAgreement(t *testing.T) {
+	original, err := os.ReadFile("../../examples/multi-nsf.cirruspack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		offset int
+	}{{"flags", 6}, {"method", 8}, {"crc", 14}, {"size", 18}, {"name", 30}} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := bytes.Clone(original)
+			data[tc.offset] ^= 1
+			if err := checkDirectory(bytes.NewReader(data), int64(len(data))); err == nil {
+				t.Fatal("inconsistent local header accepted")
+			}
+		})
+	}
+}
+
+func TestZIP64DirectoryRejected(t *testing.T) {
+	if classicExtras([]byte{1, 0, 0, 0}) {
+		t.Fatal("ZIP64 extra field accepted")
+	}
+	// Exercise the standard reader's 16-bit size trigger at the classic boundary.
+	data := make([]byte, 65535+22)
+	end := data[65535:]
+	copy(end, "PK\x05\x06")
+	end[8], end[10], end[12], end[13] = 1, 1, 255, 255
+	copy(data[65535-20:], "PK\x06\x07")
+	err := checkDirectory(bytes.NewReader(data), int64(len(data)))
+	if err == nil || !strings.Contains(err.Error(), "ZIP64") {
+		t.Fatalf("expected ZIP64 rejection, got %v", err)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
@@ -69,20 +68,8 @@ func Read(name string) (*Manifest, error) {
 	if !st.Mode().IsRegular() || st.Size() > 32<<20 {
 		return nil, fmt.Errorf("expected regular archive up to 32 MiB")
 	}
-	// Bound central directory allocation before archive/zip materializes the entries.
-	var end [22]byte
-	if st.Size() < 22 {
-		return nil, fmt.Errorf("truncated ZIP")
-	}
-	if _, err := f.ReadAt(end[:], st.Size()-22); err != nil {
+	if err := checkDirectory(f, st.Size()); err != nil {
 		return nil, err
-	}
-	le := binary.LittleEndian
-	directorySize := int64(le.Uint32(end[12:]))
-	if string(end[:4]) != "PK\x05\x06" || le.Uint32(end[4:]) != 0 || le.Uint16(end[20:]) != 0 ||
-		le.Uint16(end[8:]) != le.Uint16(end[10:]) || le.Uint16(end[10:]) > 256 ||
-		directorySize > 128<<10 || int64(le.Uint32(end[16:]))+directorySize != st.Size()-22 {
-		return nil, fmt.Errorf("invalid or oversized ZIP directory")
 	}
 	z, err := zip.NewReader(f, st.Size())
 	if err != nil {
