@@ -1,0 +1,30 @@
+# Engineering instructions for Cirrus Retro Builder
+
+## Mission and boundaries
+- This repository builds **Cirrus Retro** game-music collections and is a separate companion to [cirrusretro-ios](https://github.com/millerx/cirrusretro-ios). The Builder creates and validates packages; the Player imports and plays them.
+- Build a cross-platform, local-first, CLI-first application in **Go**. Prefer the Go standard library, clear domain boundaries, reproducible output and minimal dependencies.
+- Use **SQLite** for persistent curation state when needed, not by default for portable package interchange. The proposed `.cirruspack` interchange format is ZIP with versioned JSON metadata and music payloads. Its contract is owned here and must be tested independently of the Player.
+- Initial curation: primarily **US commercial releases** on NES; prepare for SNES and Sega Genesis without implementing them prematurely. Use US display names when appropriate, but distinguish a game's release region from a music rip's source region.
+- Source files are **game music formats**, not ROM images. Support legal/user-supplied music inputs; do not download, commit or redistribute copyrighted game music, game ROMs or cover art without necessary rights. No backend, telemetry or cloud collection service.
+- Keep private personal collections, source archives, provider credentials, local databases and generated packs outside the public repository and out of CI artifacts. Commit only original synthetic or expressly redistributable fixtures with provenance.
+- Track metadata provenance, licensing, attribution, data freshness and provider terms. A publicly accessible music archive or metadata database is not automatically licensed for redistribution or bulk access. Do not scrape aggressively or bypass access controls.
+- Protect against untrusted archives, traversal, archive bombs, oversized records, malformed music data, collisions and ambiguous identities. Make build/validation deterministic where reasonably practical; preserve stable IDs across revisions.
+
+## Project structure and scope
+- Read README.md, ROADMAP.md and BACKLOG.md before beginning a milestone.
+- Milestone B1 / 0.1.0 is foundation and a **versioned package specification**. Implement a minimal useful CLI, validator, example synthetic packs, schema and contract tests. Do **not** integrate external metadata providers, collect real copyrighted music, develop an iPhone importer or add unrelated features in B1.
+- Builder app versions, package schema versions and independently curated collection revisions are distinct. Define compatibility explicitly, including handling unsupported schema versions. Avoid designing an unnecessarily broad format before the first synthetic example works.
+- Keep SQLite an internal implementation choice; avoid storing live user state in a .cirruspack. Import/export should not erase user choices made in the Player.
+- Document noteworthy decisions and their tradeoffs. Escalate substantial interoperability changes or scope shifts before implementation.
+
+## Development and review workflow
+- Develop on a feature branch and open a PR into `main`. Push routine commits, run Go tests and CI, then conduct **two independent Codex GitHub review passes** anchored to the exact PR head SHA, correcting relevant findings. Keep reports concise, post findings/dispositions to the PR, and verify final tests on the reviewed revision. Extra passes only for unresolved serious risks.
+- **Only the owner personally clicks GitHub's Merge pull request button.** Never merge, enable auto-merge, or otherwise land a PR, including after the owner reports tests passed. After acceptance, provide the PR link and leave it open. GitHub automatically deletes merged head branches.
+- No signing, TestFlight workflow, Xcode or iOS builds belong in the Builder repo. Cross-platform compile tests and Go tests may run in GitHub Actions. Do not introduce paid infrastructure.
+- Use the least costly adequate model and reasoning effort: routine Go implementation and tests can use an economical medium-effort model; security, schema interoperability and difficult correctness reviews merit higher effort as needed.
+- Hard AI budget: existing ChatGPT subscription only; no paid API calls, top-ups, extra credits or new paid services without express owner consent. Stop and checkpoint on quota exhaustion. Never commit credentials or confidential source material.
+- This repository's policies are independent of the Player's protected deployment and signing workflows. Do not modify cirrusretro-ios as part of Builder B1.
+
+## Completion expectations
+- Each PR includes scope, recorded commit SHA, test results, two independent review receipts, known limitations and a short human acceptance procedure.
+- For B1, acceptance means a documented package specification, deterministic synthetic reference package(s), successful validation and corrupted-input rejection, and passing Go / cross-platform CI. No real soundtrack imports required.
