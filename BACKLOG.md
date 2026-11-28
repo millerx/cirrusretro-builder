@@ -1,0 +1,18 @@
+# Builder backlog
+
+This is a decision and risk inventory, not authority to implement all items. Reconcile at milestone boundaries; use ROADMAP.md for the active scope.
+
+| Area | Question / planned action |
+| --- | --- |
+| Package specification | In B1 choose manifest/catalog field shapes, JSON Schema versioning, stable IDs, track-index convention, per-file hashes, allowed archive paths and limits. Avoid prematurely supporting every future console. |
+| Playback durations | Define an optional explicit duration/loop/fade model; distinguish unknown durations from zero and don't infer timing from music-file size. Playback defaults remain a separate Player decision. |
+| US release eligibility | Research reliable regional game catalogs, alternative US titles, multi-region releases and how identical Japanese/US music is matched. Exclude unofficial/prototype releases by default unless curated exception. |
+| Metadata terms | Review rights and access terms for No-Intro, SNESmusic.org, VGMRips, VGMPF, VGMdb, MusicBrainz and other candidate sources before automation or redistribution. |
+| Music rights | Music payloads and artwork stay user-supplied and private unless redistributable permission is explicitly verified; synthetic public test fixtures only. |
+| Supported audio types | First pass: existing Player NSF, SPC and supported raw VGM. NSFE, VGZ and additional consoles require explicit Player compatibility verification before packaging. |
+| Private working state | Choose SQLite driver and migrations when B4 curation needs it. Never make a working database the package interchange contract. |
+| Identity and revisions | Preserve stable game and track identities across correction/repack, including rename/deduplication policy; define update/removal semantics with Player. |
+| ZIP safety | Reject traversal, absolute paths, symlinks, duplicate normalized names, excessive expansion ratios/count/sizes and bad checksums; define deterministic archive creation rules. |
+| Builder portability | Test Linux, macOS and Windows build targets, dependency-free distribution where feasible, and deterministic packaging despite filesystem differences. |
+| Player integration | Separate iOS milestone for safe ZIP import, transactional library updates, provenance display and compatibility fallback, after B1 is accepted. |
+| Later features | Favoriting, shuffle, repeat, console artwork, visualizations and broader formats are not part of B1. |
