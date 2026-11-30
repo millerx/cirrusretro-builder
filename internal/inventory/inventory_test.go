@@ -206,6 +206,23 @@ func TestVariantsAndOptionalChunks(t *testing.T) {
 	}
 }
 
+func TestNSFeIgnoresMetadataBeyondNativeTracks(t *testing.T) {
+	f := inspectSynthetic(t, syntheticNSFe(
+		chunk("auth", []byte("Game\x00Composer\x00Copyright\x00Ripper\x00ignored")...),
+		chunk("tlbl", []byte("one\x00two\x00three\x00ignored")...),
+		chunk("taut", []byte("A\x00B\x00C\x00ignored")...),
+		chunk("time", append(times(100, 200, 300), 0xff)...),
+		chunk("fade", append(times(0, 50, 100, 150), 0xff)...),
+	))
+	if f.Status != "inspected" || f.NES.NativeCount != 3 || f.Credits["ripper"] != "Ripper" {
+		t.Fatalf("inventory = %+v", f)
+	}
+	last := f.NES.Tracks[2]
+	if last.Title != "three" || last.Author != "C" || *last.DurationMS != 300 || *last.FadeMS != 100 {
+		t.Fatalf("native track = %+v", last)
+	}
+}
+
 func TestProfileDistinguishesPlaybackSettings(t *testing.T) {
 	base := inspectSynthetic(t, syntheticNSFe()).ProgramProfileSHA256
 	for _, c := range [][]byte{chunk("BANK"), chunk("BANK", 1), chunk("RATE", 0xff, 0x40), chunk("mixe", 1, 0, 0)} {

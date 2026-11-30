@@ -126,7 +126,11 @@ func readNSFeMetadata(r *File, chunks map[string][]byte) error {
 	}
 	for _, name := range []string{"auth", "tlbl", "taut"} {
 		chunk := chunks[name]
-		for i := 0; len(chunk) > 0; i++ {
+		fields := len(n.Tracks)
+		if name == "auth" {
+			fields = len(creditFields)
+		}
+		for i := 0; i < fields && len(chunk) > 0; i++ {
 			field, rest, found := bytes.Cut(chunk, []byte{0})
 			if !found {
 				return fmt.Errorf("unterminated NSFe %s field", name)
@@ -136,12 +140,12 @@ func readNSFeMetadata(r *File, chunks map[string][]byte) error {
 				r.Variants = append(r.Variants, "oversized NSFe "+name+" field")
 				break
 			}
-			if name == "auth" && i < len(creditFields) {
+			if name == "auth" {
 				key := creditFields[i]
 				if value := r.displayText(key, field); value != "" {
 					r.setCredit(key, value)
 				}
-			} else if name != "auth" && i < len(n.Tracks) {
+			} else {
 				track := &n.Tracks[i]
 				if name == "tlbl" {
 					track.Title = r.displayText(fmt.Sprintf("track.%d.title", track.Index), field)
@@ -153,10 +157,11 @@ func readNSFeMetadata(r *File, chunks map[string][]byte) error {
 	}
 	for _, name := range []string{"time", "fade"} {
 		chunk := chunks[name]
+		chunk = chunk[:min(len(chunk), 4*len(n.Tracks))]
 		if len(chunk)%4 != 0 {
 			return fmt.Errorf("partial NSFe %s entry", name)
 		}
-		for i := range min(len(chunk)/4, len(n.Tracks)) {
+		for i := range len(chunk) / 4 {
 			ms := int32(le.Uint32(chunk[4*i:]))
 			if name == "time" {
 				n.Tracks[i].DurationMS = &ms
