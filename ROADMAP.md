@@ -35,8 +35,18 @@ B1 merged via PR #1; owner confirmed completion.
 ### B5 — Package generation (0.5.0; complete)
 - Reproducible console packs with incremental validation and revision comparison; support private NES-US pack creation.
 
-### B6 — Personal NES-US collection (0.6.0; planned)
-- Curate user-owned NES music sources and verify a real offline pack end to end with the Player after separate Player importer work.
+### B6A — Source inventory and collection feasibility (0.5.1, complete)
+- Inventory NSF and NSFe read-only, with native subsong metadata, duplicate detection, expansion-chip requirements and current v1 capacity estimates.
+- Establish a private local workspace and evaluate NES soundtrack and metadata sources. Verify with original synthetic fixtures. A real-world collection size and coverage assessment depends on lawful source material.
+- Acceptance covers local CLI and synthetic validation, cross-platform CI and independent review. See the [inventory guide](docs/source-inventory.md) and [source assessment](docs/providers.md#b6a-nes-music-source-assessment-2026-11-30).
+
+### B6B — Rights-cleared NES-US pilot and curation (planned)
+- Inventory a lawful pilot and measure US release matching, credits, format feasibility and actual package capacity. Use the private catalog for reviewed choices and provenance.
+- Use those results to scope the first personal collection and inform a proposed v2 contract.
+
+### B6C — Personal NES-US collection (0.6.0, planned)
+- Curate an agreed, lawfully sourced NES-US collection and verify a real offline package with the Player after separate Player importer work.
+- Native NSFe is approved for a future contract and Player milestone. Schedule support after profile, capacity and migration review.
 
 ### B7 — SNES and Genesis expansion (0.7.0; proposed)
 - Adapt source formats, content organization and catalog enrichment; retain the same stable package contract where practical.

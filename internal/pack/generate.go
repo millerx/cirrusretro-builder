@@ -17,7 +17,7 @@ import (
 )
 
 func ReadManifest(name string) (*Manifest, error) {
-	b, err := readRegular(os.DirFS(filepath.Dir(name)), filepath.Base(name), 1<<20)
+	b, err := readRegular(os.DirFS(filepath.Dir(name)), filepath.Base(name), MaxManifestBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func readRegular(tree fs.FS, name string, limit int64) ([]byte, error) {
 // For a curator manifest, archive names double as relative source paths. A
 // catalog export maps those names to private paths beneath the selected root.
 func Generate(m Manifest, dir, out string, sources map[string]string) error {
-	if len(m.Files) == 0 || len(m.Files) > 255 {
+	if len(m.Files) == 0 || len(m.Files) > MaxPayloads {
 		return fmt.Errorf("expected 1 to 255 music files")
 	}
 	m.Files = slices.Clone(m.Files)
@@ -64,7 +64,7 @@ func Generate(m Manifest, dir, out string, sources map[string]string) error {
 		return err
 	}
 	manifest = append(manifest, '\n')
-	if len(manifest) > 1<<20 {
+	if len(manifest) > MaxManifestBytes {
 		return fmt.Errorf("manifest exceeds 1 MiB")
 	}
 	root, err := os.OpenRoot(dir)
@@ -96,7 +96,7 @@ func Generate(m Manifest, dir, out string, sources map[string]string) error {
 			return err
 		}
 		total += len(b)
-		if total > 32<<20 {
+		if total > MaxArchiveBytes {
 			return fmt.Errorf("collection exceeds 32 MiB")
 		}
 		if fmt.Sprintf("%x", sha256.Sum256(b)) != file.SHA256 {

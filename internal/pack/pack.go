@@ -18,6 +18,14 @@ import (
 	"unicode/utf8"
 )
 
+// These limits apply to the existing v1 archive envelope.
+const (
+	MaxArchiveBytes  = 32 << 20
+	MaxManifestBytes = 1 << 20
+	MaxPayloads      = 255
+	maxMembers       = MaxPayloads + 1
+)
+
 type Manifest struct {
 	SchemaVersion int    `json:"schema_version"`
 	Collection    string `json:"collection_id"`
@@ -73,7 +81,7 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !st.Mode().IsRegular() || st.Size() > 32<<20 {
+	if !st.Mode().IsRegular() || st.Size() > MaxArchiveBytes {
 		return nil, fmt.Errorf("expected regular archive up to 32 MiB")
 	}
 	if err := checkDirectory(f, st.Size()); err != nil {
@@ -83,7 +91,7 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(z.File) > 256 {
+	if len(z.File) > maxMembers {
 		return nil, fmt.Errorf("too many entries")
 	}
 	entries := map[string]*zip.File{}
@@ -91,7 +99,7 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	for _, e := range z.File {
 		limit := uint64(music.MaxBytes)
 		if e.Name == "manifest.json" {
-			limit = 1 << 20
+			limit = MaxManifestBytes
 		} else if !member.MatchString(e.Name) {
 			return nil, fmt.Errorf("invalid member %q", e.Name)
 		}
@@ -99,7 +107,7 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 			return nil, fmt.Errorf("invalid ZIP entry %q", e.Name)
 		}
 		total += e.UncompressedSize64
-		if total > 32<<20 {
+		if total > MaxArchiveBytes {
 			return nil, fmt.Errorf("collection exceeds 32 MiB")
 		}
 		entries[e.Name] = e

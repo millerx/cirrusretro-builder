@@ -13,7 +13,7 @@ import (
 func main() {
 	args := os.Args[1:]
 	if len(args) == 1 && args[0] == "version" {
-		fmt.Println("0.5.0")
+		fmt.Println("0.5.1")
 		return
 	}
 	if len(args) > 0 {
@@ -52,6 +52,13 @@ func main() {
 		}
 		return
 	}
+	if len(args) == 2 && args[0] == "inventory" && args[1] != "-h" && args[1] != "--help" {
+		if err := inventoryCommand(args[1], os.Stdout, os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(args) == 2 && args[0] == "scan" {
 		enc := json.NewEncoder(os.Stdout)
 		if err := scan.Walk(args[1], func(r scan.Record) error { return enc.Encode(r) }); err != nil {
@@ -61,7 +68,7 @@ func main() {
 		return
 	}
 	if len(args) != 2 || (args[0] != "validate" && args[0] != "inspect") {
-		fmt.Fprintln(os.Stderr, "usage: cirrus version | scan DIRECTORY | provider ... | catalog ... | build ... | pack ... | {compare|validate-update} OLD NEW | {validate|inspect} PACK")
+		fmt.Fprintln(os.Stderr, "usage: cirrus version | scan DIRECTORY | inventory DIRECTORY | provider ... | catalog ... | build ... | pack ... | {compare|validate-update} OLD NEW | {validate|inspect} PACK")
 		os.Exit(2)
 	}
 	m, err := pack.Read(args[1])
