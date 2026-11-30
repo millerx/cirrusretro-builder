@@ -71,23 +71,6 @@ func Walk(dir string, emit func(Record) error) error {
 	})
 }
 
-func format(b []byte) string {
-	switch {
-	case bytes.HasPrefix(b, []byte("NESM\x1a")):
-		return "nsf"
-	case bytes.HasPrefix(b, []byte("SNES-SPC700 Sound File Data")):
-		return "spc"
-	case bytes.HasPrefix(b, []byte("Vgm ")):
-		return "vgm"
-	case bytes.HasPrefix(b, []byte("NSFE")):
-		return "nsfe"
-	case bytes.HasPrefix(b, []byte{0x1f, 0x8b}):
-		return "gzip"
-	default:
-		return ""
-	}
-}
-
 func inspect(tree fs.FS, rec *Record) error {
 	f, err := tree.Open(rec.Path)
 	if err != nil {
@@ -105,7 +88,7 @@ func inspect(tree fs.FS, rec *Record) error {
 	if err != nil {
 		return err
 	}
-	rec.Format = format(header)
+	rec.Format = music.DetectFormat(header)
 	switch rec.Format {
 	case "nsfe", "gzip":
 		rec.Status, rec.Reason = "unsupported", "outside the v1 raw music profiles"
@@ -145,7 +128,7 @@ func inspect(tree fs.FS, rec *Record) error {
 			rec.tag("comment", b[0x7e:0x9e])
 			// ID666 has two overlapping layouts. Only select the text
 			// artist offset when the date carries its textual delimiters.
-			rec.Raw["id666_tail"] = bytes.Clone(b[0x9e : 0xd3])
+			rec.Raw["id666_tail"] = bytes.Clone(b[0x9e:0xd3])
 			if b[0xa0] == '/' && b[0xa3] == '/' {
 				rec.tag("artist", b[0xb1:0xd1])
 			}
