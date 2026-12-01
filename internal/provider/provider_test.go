@@ -86,13 +86,14 @@ func TestByteOrderMark(t *testing.T) {
 
 func TestNoIntroReleaseClasses(t *testing.T) {
 	for _, tc := range []struct{ name, class, region, status string }{
-		{"Study (USA) (En,Fr)", "us-listed", "US", "candidate"},
+		{"Study (USA) (En,Fr,Zh-Hant)", "us-listed", "US", "candidate"},
 		{"Study (USA, Europe)", "us-listed", "US", "candidate"},
 		{"Study (World)", "worldwide", "world", "candidate"},
 		{"Study (Japan)", "regional", "JP", "candidate"},
 		{"Study (Europe, Asia)", "regional", "unknown", "candidate"},
 		{"Study (USA) (Beta 2)", "prerelease", "US", "excluded"},
 		{"Study (USA) (Proto)", "prerelease", "US", "excluded"},
+		{"Study (USA) (v1.01)", "revision", "US", "excluded"},
 		{"Study (USA) (Rev A)", "revision", "US", "excluded"},
 		{"Study (USA) (Unl)", "unlicensed", "US", "excluded"},
 		{"Study (USA) (Unl) (Proto)", "unlicensed", "US", "excluded"},

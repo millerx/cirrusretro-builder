@@ -182,8 +182,8 @@ func Cache(dir string, s *Snapshot) (string, error) {
 }
 
 var group = regexp.MustCompile(`\(([^()]*)\)`)
-var languageGroup = regexp.MustCompile(`^\([A-Z][a-z](-[A-Z]{2})?(, ?[A-Z][a-z](-[A-Z]{2})?)*\)$`)
-var revisionGroup = regexp.MustCompile(`\((rev(ision)?[ .][^()]*)\)`)
+var languageGroup = regexp.MustCompile(`^\([A-Z][a-z](-([A-Z]{2}|[A-Z][a-z]{3}))?(, ?[A-Z][a-z](-([A-Z]{2}|[A-Z][a-z]{3}))?)*\)$`)
+var revisionGroup = regexp.MustCompile(`\((rev(ision)?[ .][^()]*|v[0-9]+(\.[0-9]+)*[a-z]?)\)`)
 var prereleaseGroup = regexp.MustCompile(`\((proto(type)?|beta|alpha|sample|demo|preview)([ .][^()]*)?\)`)
 
 var datTerritories = map[string]string{

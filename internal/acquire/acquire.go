@@ -3,6 +3,7 @@ package acquire
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -126,11 +127,10 @@ func acquireAsset(ctx context.Context, root *os.Root, client *http.Client, inter
 	}
 	// Stage away from the inventory tree. A failed asset never exposes
 	// partially extracted files to a concurrent source scan.
-	stagePath, err := os.MkdirTemp(filepath.Join(root.Name(), cacheDir), ".extract-")
-	if err != nil {
+	stageName := filepath.Join(cacheDir, ".extract-"+rand.Text())
+	if err := root.Mkdir(stageName, 0700); err != nil {
 		return err
 	}
-	stageName := filepath.Join(cacheDir, filepath.Base(stagePath))
 	defer root.RemoveAll(stageName)
 	stage, err := root.OpenRoot(stageName)
 	if err != nil {
@@ -216,11 +216,9 @@ func fetch(ctx context.Context, root *os.Root, client *http.Client, cache string
 }
 
 func tempFile(root *os.Root) (*os.File, string, error) {
-	f, err := os.CreateTemp(filepath.Join(root.Name(), cacheDir), ".acquire-")
-	if err != nil {
-		return nil, "", err
-	}
-	return f, filepath.Join(cacheDir, filepath.Base(f.Name())), nil
+	name := filepath.Join(cacheDir, ".acquire-"+rand.Text())
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	return f, name, err
 }
 
 func publishReceipt(root *os.Root, name string, data []byte) error {

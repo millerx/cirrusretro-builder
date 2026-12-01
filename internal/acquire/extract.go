@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"io/fs"
 	"os"
@@ -52,10 +53,14 @@ func extract(ctx context.Context, f *os.File, size int64, stage *os.Root, asset 
 		if err != nil {
 			return nil, fmt.Errorf("open ZIP member %q: %w", name, err)
 		}
-		p, err := writeMusic(stage, name, r, int64(member.UncompressedSize64), remaining)
+		crc := crc32.NewIEEE()
+		p, err := writeMusic(stage, name, io.TeeReader(r, crc), int64(member.UncompressedSize64), remaining)
 		r.Close()
 		if err != nil {
 			return nil, err
+		}
+		if crc.Sum32() != member.CRC32 {
+			return nil, fmt.Errorf("ZIP member %q checksum mismatch", name)
 		}
 		remaining -= p.Bytes
 		out = append(out, p)
@@ -77,20 +82,53 @@ func checkZIPDirectory(r io.ReaderAt, size int64) error {
 			continue
 		}
 		end := tail[i:]
+		// archive/zip uses the first signature it encounters from the
+		// end. Reject ambiguity instead of checking a different record.
 		if int(le.Uint16(end[20:])) != len(end)-endBytes {
-			continue
+			break
 		}
 		count := int(le.Uint16(end[10:]))
 		dirSize, dirOffset := int64(le.Uint32(end[12:])), int64(le.Uint32(end[16:]))
+		endOffset := size - int64(len(end))
 		if le.Uint32(end[4:]) != 0 || int(le.Uint16(end[8:])) != count ||
-			count < 1 || count > maxMembers || dirSize > 512<<10 ||
-			dirSize+dirOffset != size-int64(len(end)) ||
-			(i >= 20 && bytes.Equal(tail[i-20:i-16], []byte("PK\x06\x07"))) {
+			count < 1 || count > maxMembers || dirSize > 512<<10 || dirSize+dirOffset != endOffset {
 			break
 		}
-		return nil
+		if endOffset >= 20 {
+			var locator [4]byte
+			if _, err := r.ReadAt(locator[:], endOffset-20); err != nil {
+				return err
+			}
+			if string(locator[:]) == "PK\x06\x07" {
+				break
+			}
+		}
+		return checkDirectoryEntries(r, dirOffset, dirSize, count)
 	}
 	return fmt.Errorf("invalid or oversized classic ZIP directory")
+}
+
+func checkDirectoryEntries(r io.ReaderAt, offset, size int64, count int) error {
+	const header = 46
+	b := make([]byte, size)
+	if _, err := r.ReadAt(b, offset); err != nil {
+		return err
+	}
+	le := binary.LittleEndian
+	for range count {
+		if len(b) < header || string(b[:4]) != "PK\x01\x02" || le.Uint16(b[34:]) != 0 {
+			return fmt.Errorf("invalid ZIP entry in central directory")
+		}
+		entry := header + int(le.Uint16(b[28:])) + int(le.Uint16(b[30:])) + int(le.Uint16(b[32:]))
+		if entry > len(b) {
+			return fmt.Errorf("truncated central directory entry")
+		}
+		b = b[entry:]
+	}
+	if len(b) != 0 {
+		return fmt.Errorf("central directory has uncounted ZIP entries or other data")
+	}
+	return nil
 }
 
 func inspectZIP(members []*zip.File) (map[string]*zip.File, error) {

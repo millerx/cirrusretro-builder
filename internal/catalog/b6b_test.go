@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -99,5 +100,67 @@ func TestInventoryNESAndSchemaOneMigration(t *testing.T) {
 	last := report.Items[2]
 	if err != nil || last.ID != nsfeID || last.Status != "manual" || last.Labels[2] != "The second subsong" {
 		t.Fatalf("NSFe curation did not persist: %+v, %v", last, err)
+	}
+}
+
+func TestNoIntroVariantsAndIndependentUSClaims(t *testing.T) {
+	dir := t.TempDir()
+	z, err := zip.OpenReader("../../examples/multi-nsf.cirruspack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	source, err := fs.ReadFile(z, "music/study.nsf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clear(source[14:46])
+	copy(source[14:46], "Study")
+	write(t, filepath.Join(dir, "study.nsf"), source)
+	db, err := Open(filepath.Join(t.TempDir(), "evidence.sqlite"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	us := cache(t, provider.Release{Key: "study", Title: "Study", Region: "US", Status: "retail", Original: "Study"})
+	for _, tc := range []struct {
+		listings       string
+		confirmed      bool
+		wantStatus     string
+		wantCandidates int
+	}{
+		{"", false, "needs-review", 0},
+		{"", true, "matched", 1},
+		{`<game name="Study (World)"/>`, false, "needs-review", 1},
+		{`<game name="Study (World)"/>`, true, "matched", 1},
+		{`<game name="Study (USA)"/>`, true, "ambiguous", 2},
+	} {
+		xml := fmt.Sprintf(`<datafile><header><name>Nintendo - Nintendo Entertainment System</name></header>
+<game name="Study (USA) (Proto)"/>%s</datafile>`, tc.listings)
+		path := filepath.Join(t.TempDir(), "synthetic.dat")
+		write(t, path, []byte(xml))
+		snapshot, err := provider.Import("no-intro", path, "2026-01-01", "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		dat, err := provider.Cache(t.TempDir(), snapshot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		caches := []string{dat}
+		if tc.confirmed {
+			caches = append(caches, us)
+		}
+		if err := Sync(db, dir, caches); err != nil {
+			t.Fatal(err)
+		}
+		report, err := View(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := report.Items[0]
+		if i.Status != tc.wantStatus || len(i.Candidates) != tc.wantCandidates || len(i.ExcludedVariants) != 1 {
+			t.Fatalf("%+v: %+v", tc, i)
+		}
 	}
 }

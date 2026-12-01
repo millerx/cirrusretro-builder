@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -194,5 +195,34 @@ func TestDownloadBoundsAndInterrupt(t *testing.T) {
 	})
 	if err != context.Canceled {
 		t.Fatal(err)
+	}
+}
+
+func TestZIPDirectoryBoundsBeforeParsing(t *testing.T) {
+	normal := testZIP(t, testMember{"study.nsf", study, 0600})
+	le := binary.LittleEndian
+
+	uncounted := bytes.Clone(normal)
+	end := len(uncounted) - 22
+	dirStart := int(le.Uint32(uncounted[end+16:]))
+	extra := bytes.Clone(uncounted[dirStart:end])
+	uncounted = append(uncounted[:end], append(extra, normal[end:]...)...)
+	le.PutUint32(uncounted[len(uncounted)-10:], uint32(2*len(extra)))
+
+	// The apparent second end record in this comment has trailing bytes.
+	// Readers that scan from the end must not parse it under the first
+	// record's validated offsets.
+	comment := append(bytes.Clone(normal[end:]), 'x')
+	ambiguous := bytes.Clone(normal)
+	le.PutUint16(ambiguous[len(ambiguous)-2:], uint16(len(comment)))
+	ambiguous = append(ambiguous, comment...)
+
+	if err := checkZIPDirectory(bytes.NewReader(normal), int64(len(normal))); err != nil {
+		t.Fatal(err)
+	}
+	for _, data := range [][]byte{uncounted, ambiguous} {
+		if err := checkZIPDirectory(bytes.NewReader(data), int64(len(data))); err == nil {
+			t.Fatal("unsafe ZIP directory accepted")
+		}
 	}
 }

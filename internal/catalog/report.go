@@ -23,21 +23,22 @@ type Game struct {
 }
 
 type Item struct {
-	ID            int64          `json:"id"`
-	SHA           string         `json:"sha256"`
-	Format        string         `json:"format"`
-	Tracks        int            `json:"track_count"`
-	GameTag       string         `json:"game_tag,omitempty"`
-	InventoryOnly bool           `json:"inventory_only,omitempty"`
-	TrackTag      string         `json:"track_tag,omitempty"`
-	Paths         []string       `json:"paths"`
-	Labels        map[int]string `json:"track_titles,omitempty"`
-	Status        string         `json:"status"`
-	GameID        int64          `json:"selected_game,omitempty"`
-	Candidates    []int64        `json:"candidates,omitempty"`
-	Region        string         `json:"source_region"`
-	Credit        string         `json:"source_credit,omitempty"`
-	Rights        string         `json:"rights,omitempty"`
+	ID               int64          `json:"id"`
+	SHA              string         `json:"sha256"`
+	Format           string         `json:"format"`
+	Tracks           int            `json:"track_count"`
+	GameTag          string         `json:"game_tag,omitempty"`
+	InventoryOnly    bool           `json:"inventory_only,omitempty"`
+	TrackTag         string         `json:"track_tag,omitempty"`
+	Paths            []string       `json:"paths"`
+	Labels           map[int]string `json:"track_titles,omitempty"`
+	Status           string         `json:"status"`
+	GameID           int64          `json:"selected_game,omitempty"`
+	Candidates       []int64        `json:"candidates,omitempty"`
+	ExcludedVariants []int64        `json:"excluded_variants,omitempty"`
+	Region           string         `json:"source_region"`
+	Credit           string         `json:"source_credit,omitempty"`
+	Rights           string         `json:"rights,omitempty"`
 }
 
 type Report struct {
@@ -59,6 +60,7 @@ func View(db *sql.DB) (*Report, error) {
 	games := map[int64]Game{}
 	byTitle := map[string][]int64{}
 	worldwide := map[string][]int64{}
+	excludedDAT := map[string][]int64{}
 	rows, err := tx.Query("SELECT id,title,region,status,provider,source,key,original,as_of,terms,source_sha FROM games WHERE active=1 ORDER BY id")
 	if err != nil {
 		return nil, err
@@ -74,11 +76,13 @@ func View(db *sql.DB) (*Report, error) {
 		}
 		report.Games = append(report.Games, g)
 		games[g.ID] = g
-		if g.Region == "US" {
-			key := normalized(g.Title)
+		key := normalized(g.Title)
+		switch {
+		case g.Region == "US" && g.Provider == "no-intro" && g.Status == "excluded":
+			excludedDAT[key] = append(excludedDAT[key], g.ID)
+		case g.Region == "US":
 			byTitle[key] = append(byTitle[key], g.ID)
-		} else if g.Region == "world" && g.Status == "candidate" {
-			key := normalized(g.Title)
+		case g.Region == "world" && g.Status == "candidate":
 			worldwide[key] = append(worldwide[key], g.ID)
 		}
 	}
@@ -102,6 +106,7 @@ FROM items i JOIN versions v ON v.item=i.id AND v.sha=i.current_sha ORDER BY i.i
 		if item.Format == "nsf" || item.Format == "nsfe" {
 			key := normalized(item.GameTag)
 			item.Candidates = byTitle[key]
+			item.ExcludedVariants = excludedDAT[key]
 			if len(item.Candidates) == 0 {
 				item.Candidates = worldwide[key]
 			}
@@ -125,6 +130,8 @@ FROM items i JOIN versions v ON v.item=i.id AND v.sha=i.current_sha ORDER BY i.i
 			} else {
 				item.Status = "needs-review"
 			}
+		case len(item.ExcludedVariants) != 0:
+			item.Status = "needs-review"
 		default:
 			item.Status = "unmatched"
 		}
