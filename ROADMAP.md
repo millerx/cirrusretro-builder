@@ -43,7 +43,7 @@ B1 merged via PR #1; owner confirmed completion.
 ### B6B — Source acquisition and pilot curation (0.5.2)
 
 - Software scope covers opt-in acquisition, a broader No-Intro evidence import and private curation of inspected NSF and NSFe candidates.
-- A rights-cleared technical pilot exercised real native sources. Historical commercial US soundtrack acquisition, DAT export and commercial matching accuracy remain pending. See the [pilot results and v2 recommendations](docs/b6b-pilot.md).
+- A rights-cleared technical pilot exercised real native sources and the official November 2026 NES DAT export. Historical commercial US soundtrack acquisition and matching accuracy remain pending. See the [pilot results and v2 recommendations](docs/b6b-pilot.md).
 
 ### B6C — Personal NES-US collection (0.6.0, planned)
 - Curate an agreed, lawfully sourced NES-US collection and verify a real offline package with the Player after separate Player importer work.
