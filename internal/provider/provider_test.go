@@ -29,7 +29,7 @@ func TestDATCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Releases) != 2 || s.Releases[0] != (Release{"123", "Garden", "US", "candidate", "Garden (Japan, USA)"}) || s.Releases[1].Status != "excluded" || s.SourceSHA != fmt.Sprintf("%x", sha256.Sum256([]byte(dat))) || s.Terms == "" {
+	if len(s.Releases) != 4 || s.Releases[0] != (Release{"123", "Garden", "US", "candidate", "Garden (Japan, USA)"}) || s.Releases[1].Status != "excluded" || s.SourceSHA != fmt.Sprintf("%x", sha256.Sum256([]byte(dat))) || s.Terms == "" {
 		t.Fatal(s)
 	}
 	dir := t.TempDir()
@@ -51,7 +51,7 @@ func TestDATCache(t *testing.T) {
 	if _, err = Cache(dir, s); err == nil {
 		t.Fatal("corrupt cached copy accepted")
 	}
-	for _, v := range []string{strings.Replace(dat, "Nintendo Entertainment System", "Other", 1), dat + "garbage", dat + dat, dat[:100], strings.ReplaceAll(dat, "USA", "Canada")} {
+	for _, v := range []string{strings.Replace(dat, "Nintendo Entertainment System", "Other", 1), dat + "garbage", dat + dat, dat[:100]} {
 		if _, err := Import("no-intro", input(t, v), "2026-01-01", "", ""); err == nil {
 			t.Fatal("invalid DAT accepted")
 		}
@@ -80,6 +80,30 @@ func TestByteOrderMark(t *testing.T) {
 		}
 		if s.SourceSHA != fmt.Sprintf("%x", sha256.Sum256([]byte(withBOM))) {
 			t.Fatal("digest must retain the BOM")
+		}
+	}
+}
+
+func TestNoIntroReleaseClasses(t *testing.T) {
+	for _, tc := range []struct{ name, class, region, status string }{
+		{"Study (USA) (En,Fr,Zh-Hant)", "us-listed", "US", "candidate"},
+		{"Study (USA, Europe)", "us-listed", "US", "candidate"},
+		{"Study (World)", "worldwide", "world", "candidate"},
+		{"Study (Japan)", "regional", "JP", "candidate"},
+		{"Study (Europe, Asia)", "regional", "unknown", "candidate"},
+		{"Study (USA) (Beta 2)", "prerelease", "US", "excluded"},
+		{"Study (USA) (Proto)", "prerelease", "US", "excluded"},
+		{"Study (USA) (v1.01)", "revision", "US", "excluded"},
+		{"Study (USA) (Rev A)", "revision", "US", "excluded"},
+		{"Study (USA) (Unl)", "unlicensed", "US", "excluded"},
+		{"Study (USA) (Unl) (Proto)", "unlicensed", "US", "excluded"},
+		{"Study (USA) (Virtual Console)", "other-variant", "US", "excluded"},
+		{"[BIOS] Study (USA)", "other-variant", "US", "excluded"},
+		{"Study", "unknown-territory", "unknown", "excluded"},
+	} {
+		r := datRelease(tc.name, "")
+		if class := ClassifyNoIntro(tc.name); class != tc.class || r.Region != tc.region || r.Status != tc.status || r.Original != tc.name {
+			t.Errorf("%s: %s, %+v", tc.name, class, r)
 		}
 	}
 }

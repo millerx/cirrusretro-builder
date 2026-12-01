@@ -212,8 +212,29 @@ func inspectFile(root *os.Root, entry fs.DirEntry, r *File) error {
 	if int64(len(b)) != r.Bytes || after.Size() != st.Size() || !after.ModTime().Equal(st.ModTime()) {
 		return fmt.Errorf("source changed during inventory")
 	}
+	inspectNES(r, b)
+	return nil
+}
+
+// InspectNES uses the inventory profile on an already opened source payload.
+func InspectNES(b []byte) File {
+	r := File{Format: music.DetectFormat(b), Bytes: int64(len(b))}
+	if r.Format != "nsf" && r.Format != "nsfe" {
+		r.Status, r.Reason = "unsupported", "outside the NES inventory profiles"
+		return r
+	}
+	if len(b) > music.MaxBytes {
+		r.Status, r.Reason = "unsupported", "source exceeds 8 MiB inventory limit"
+		return r
+	}
+	inspectNES(&r, b)
+	return r
+}
+
+func inspectNES(r *File, b []byte) {
 	r.SHA256 = fmt.Sprintf("%x", sha256.Sum256(b))
 	parsed := *r
+	var err error
 	if r.Format == "nsf" {
 		_, profileErr := music.TrackCount(".nsf", b)
 		parsed.V1ProfileAccepted = profileErr == nil
@@ -223,14 +244,13 @@ func inspectFile(root *os.Root, entry fs.DirEntry, r *File) error {
 	}
 	if err != nil {
 		r.Status, r.Reason = "malformed", err.Error()
-		return nil
+		return
 	}
 	parsed.Status, parsed.Reason = "inspected", ""
 	if len(parsed.Variants) != 0 {
 		parsed.Status = "unsupported"
 	}
 	*r = parsed
-	return nil
 }
 
 func detect(header []byte) string {

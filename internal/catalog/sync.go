@@ -47,12 +47,13 @@ VALUES(?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(provider,source,key) DO UPDATE SET tit
 			}
 		}
 	}
-	err = scan.Walk(dir, func(r scan.Record) error {
+	err = scan.WalkCatalog(dir, func(r scan.Record) error {
 		if r.Status != "supported" {
 			return nil
 		}
 		var id int64
-		err := tx.QueryRow("SELECT item FROM versions WHERE sha=?", r.SHA256).Scan(&id)
+		var inventoryOnly bool
+		err := tx.QueryRow("SELECT item,inventory_only FROM versions WHERE sha=?", r.SHA256).Scan(&id, &inventoryOnly)
 		if err == sql.ErrNoRows {
 			res, err := tx.Exec("INSERT INTO items(current_sha) VALUES(?)", r.SHA256)
 			if err != nil {
@@ -62,12 +63,17 @@ VALUES(?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(provider,source,key) DO UPDATE SET tit
 			if err != nil {
 				return err
 			}
-			_, err = tx.Exec("INSERT INTO versions VALUES(?,?,?,?,?,?)", r.SHA256, id, r.Format, r.Tracks, r.Tags["game"], r.Tags["track"])
+			_, err = tx.Exec(`INSERT INTO versions(sha,item,format,tracks,game_tag,track_tag,inventory_only)
+VALUES(?,?,?,?,?,?,?)`, r.SHA256, id, r.Format, r.Tracks, r.Tags["game"], r.Tags["track"], r.InventoryOnly)
 			if err != nil {
 				return err
 			}
 		} else if err != nil {
 			return err
+		} else if inventoryOnly != r.InventoryOnly {
+			if _, err := tx.Exec("UPDATE versions SET inventory_only=? WHERE sha=?", r.InventoryOnly, r.SHA256); err != nil {
+				return err
+			}
 		}
 		_, err = tx.Exec("INSERT INTO paths VALUES(?,?)", r.Path, r.SHA256)
 		return err

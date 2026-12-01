@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/millerx/cirrusretro-builder/internal/inventory"
 	"github.com/millerx/cirrusretro-builder/internal/music"
 )
 
@@ -29,12 +30,22 @@ type Record struct {
 	Raw             map[string][]byte `json:"raw_tags,omitempty"`
 	Missing         []string          `json:"missing,omitempty"`
 	PSGClock        uint32            `json:"psg_clock_hz,omitempty"`
+	InventoryOnly   bool              `json:"inventory_only,omitempty"`
 	DeclaredSamples *uint32           `json:"declared_samples,omitempty"`
 }
 
 // Walk visits each non-directory entry in lexical walk order. Read and output
 // errors abort the scan, so consumers can distinguish an incomplete inventory.
 func Walk(dir string, emit func(Record) error) error {
+	return walk(dir, false, emit)
+}
+
+// WalkCatalog includes inspected NES candidates beyond the v1 profiles in private curation.
+func WalkCatalog(dir string, emit func(Record) error) error {
+	return walk(dir, true, emit)
+}
+
+func walk(dir string, includeInventoryNES bool, emit func(Record) error) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return err
@@ -57,7 +68,7 @@ func Walk(dir string, emit func(Record) error) error {
 			rec.Reason = "not a regular file"
 			return emit(rec)
 		}
-		if err := inspect(tree, &rec); err != nil {
+		if err := inspect(tree, &rec, includeInventoryNES); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		if rec.SHA256 != "" {
@@ -71,7 +82,7 @@ func Walk(dir string, emit func(Record) error) error {
 	})
 }
 
-func inspect(tree fs.FS, rec *Record) error {
+func inspect(tree fs.FS, rec *Record, includeInventoryNES bool) error {
 	f, err := tree.Open(rec.Path)
 	if err != nil {
 		return err
@@ -90,7 +101,12 @@ func inspect(tree fs.FS, rec *Record) error {
 	}
 	rec.Format = music.DetectFormat(header)
 	switch rec.Format {
-	case "nsfe", "gzip":
+	case "nsfe":
+		if includeInventoryNES {
+			break
+		}
+		fallthrough
+	case "gzip":
 		rec.Status, rec.Reason = "unsupported", "outside the v1 raw music profiles"
 		return nil
 	case "":
@@ -107,9 +123,17 @@ func inspect(tree fs.FS, rec *Record) error {
 		return err
 	}
 	b := append(header, body...)
-	n, err := music.TrackCount("."+rec.Format, b)
-	if err != nil {
-		rec.Reason = err.Error()
+	n, profileErr := music.TrackCount("."+rec.Format, b)
+	if profileErr != nil {
+		if includeInventoryNES && (rec.Format == "nsf" || rec.Format == "nsfe") {
+			r := inventory.InspectNES(b)
+			if r.Status == "inspected" {
+				rec.Status, rec.Tracks, rec.Start = "supported", r.NES.NativeCount, r.NES.Start
+				rec.SHA256, rec.Tags, rec.InventoryOnly = r.SHA256, r.Credits, true
+				return nil
+			}
+		}
+		rec.Reason = profileErr.Error()
 		return nil
 	}
 	rec.Status, rec.Tracks = "supported", n

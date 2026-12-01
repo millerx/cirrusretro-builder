@@ -25,6 +25,10 @@ func Build(r *catalog.Report, dir, collection string, revision int, out string) 
 	sources := map[string]string{}
 	result := Summary{Skipped: map[string]int{}}
 	for _, item := range r.Items {
+		if item.InventoryOnly || item.Format == "nsfe" {
+			result.Skipped["outside-v1-profile"]++
+			continue
+		}
 		g := games[item.GameID]
 		switch item.Status {
 		case "stale":

@@ -13,7 +13,7 @@ import (
 
 const appID = 0x43525242
 
-const schema = `
+const schemaV1 = `
 CREATE TABLE games (
  id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, source TEXT NOT NULL,
  key TEXT NOT NULL, title TEXT NOT NULL, region TEXT NOT NULL, status TEXT NOT NULL,
@@ -35,6 +35,11 @@ CREATE TABLE labels (item INTEGER NOT NULL REFERENCES items(id), idx INTEGER NOT
  title TEXT NOT NULL, PRIMARY KEY(item,idx));
 PRAGMA application_id=1129468482;
 PRAGMA user_version=1;
+`
+
+const migrateToV2 = `
+ALTER TABLE versions ADD COLUMN inventory_only INTEGER NOT NULL DEFAULT 0 CHECK(inventory_only IN (0,1));
+PRAGMA user_version=2;
 `
 
 func Open(path string, create bool) (*sql.DB, error) {
@@ -92,11 +97,18 @@ func initialize(db *sql.DB, create bool) error {
 		if count != 0 {
 			return fmt.Errorf("existing database is not a Builder catalog")
 		}
-		if _, err = tx.Exec(schema); err != nil {
+		if _, err = tx.Exec(schemaV1); err != nil {
 			return err
 		}
-	} else if id != appID || version != 1 {
+		id, version = appID, 1
+	}
+	if id != appID || (version != 1 && version != 2) {
 		return fmt.Errorf("unsupported working catalog (application %x, version %d)", id, version)
+	}
+	if version == 1 {
+		if _, err = tx.Exec(migrateToV2); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

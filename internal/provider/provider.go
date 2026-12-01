@@ -182,28 +182,94 @@ func Cache(dir string, s *Snapshot) (string, error) {
 }
 
 var group = regexp.MustCompile(`\(([^()]*)\)`)
+var languageGroup = regexp.MustCompile(`^\([A-Z][a-z](-([A-Z]{2}|[A-Z][a-z]{3}))?(, ?[A-Z][a-z](-([A-Z]{2}|[A-Z][a-z]{3}))?)*\)$`)
+var revisionGroup = regexp.MustCompile(`\((rev(ision)?[ .][^()]*|v[0-9]+(\.[0-9]+)*[a-z]?)\)`)
+var prereleaseGroup = regexp.MustCompile(`\((proto(type)?|beta|alpha|sample|demo|preview)([ .][^()]*)?\)`)
 
-// Accept a USA territory token in the release-name convention, independent
-// of any ROM checksums. Retain the full name so region and flags are auditable.
-func usRelease(name, id string) (Release, bool) {
+var datTerritories = map[string]string{
+	"Argentina": "AR", "Asia": "unknown", "Australia": "AU", "Brazil": "BR",
+	"Canada": "CA", "China": "CN", "Europe": "unknown", "France": "FR",
+	"Germany": "DE", "Hong Kong": "HK", "India": "IN", "Italy": "IT",
+	"Japan": "JP", "Korea": "KR", "Mexico": "MX", "Netherlands": "NL",
+	"Russia": "RU", "Scandinavia": "unknown", "Spain": "ES", "Sweden": "SE",
+	"Taiwan": "TW", "United Kingdom": "GB", "Unknown": "unknown",
+	"USA": "US", "World": "world",
+}
+
+// ClassifyNoIntro describes naming evidence. A DAT entry cannot by itself
+// confirm a title's US commercial distribution or a soundtrack's origin.
+func ClassifyNoIntro(name string) string {
+	_, _, class := noIntroName(name)
+	return class
+}
+
+func noIntroName(name string) (title, territory, class string) {
 	for _, m := range group.FindAllStringSubmatchIndex(name, -1) {
-		regions := strings.Split(name[m[2]:m[3]], ", ")
-		if !slices.Contains(regions, "USA") {
+		parts := strings.Split(name[m[2]:m[3]], ",")
+		region, valid := "unknown", true
+		us, world := false, false
+		for _, part := range parts {
+			code, ok := datTerritories[strings.TrimSpace(part)]
+			if !ok {
+				valid = false
+				break
+			}
+			us = us || code == "US"
+			world = world || code == "world"
+			if len(parts) == 1 {
+				region = code
+			}
+		}
+		if !valid {
 			continue
 		}
-		title := strings.TrimSpace(name[:m[0]])
-		status := "candidate"
-		// Extra annotations include revisions as well as prereleases. Leave
-		// every annotated entry out of automatic retail selection.
-		if strings.TrimSpace(name[m[1]:]) != "" {
-			status = "excluded"
+		class = "regional"
+		switch {
+		case us:
+			region, class = "US", "us-listed"
+		case world:
+			region, class = "world", "worldwide"
+		case region == "unknown" && len(parts) == 1 && strings.TrimSpace(parts[0]) == "Unknown":
+			class = "unknown-territory"
 		}
-		if id == "" {
-			id = name
+		title = strings.TrimSpace(name[:m[0]])
+		if title == "" {
+			continue
 		}
-		return Release{Key: id, Title: title, Region: "US", Status: status, Original: name}, true
+		return title, region, noIntroVariant(strings.TrimSpace(name[m[1]:]), class, name)
 	}
-	return Release{}, false
+	return name, "unknown", noIntroVariant("", "unknown-territory", name)
+}
+
+func noIntroVariant(suffix, base, original string) string {
+	flags := strings.ToLower(suffix)
+	lower := strings.ToLower(original)
+	switch {
+	case strings.Contains(flags, "(unl)") || strings.Contains(flags, "(unlicensed)") ||
+		strings.Contains(flags, "(pirate)") || strings.Contains(flags, "(aftermarket)") ||
+		strings.Contains(lower, "(homebrew)"):
+		return "unlicensed"
+	case prereleaseGroup.MatchString(flags):
+		return "prerelease"
+	case revisionGroup.MatchString(flags):
+		return "revision"
+	case strings.HasPrefix(lower, "[bios]") || (suffix != "" && !languageGroup.MatchString(suffix)):
+		return "other-variant"
+	default:
+		return base
+	}
+}
+
+func datRelease(name, id string) Release {
+	title, region, class := noIntroName(name)
+	status := "excluded"
+	if slices.Contains([]string{"us-listed", "worldwide", "regional"}, class) {
+		status = "candidate"
+	}
+	if id == "" {
+		id = name
+	}
+	return Release{Key: id, Title: title, Region: region, Status: status, Original: name}
 }
 
 // Stream over ROM metadata without decoding binary data or resolving DTDs.
@@ -258,12 +324,10 @@ func readDAT(b []byte) ([]Release, error) {
 				if !label(name) {
 					return nil, fmt.Errorf("invalid DAT release name")
 				}
-				if r, ok := usRelease(name, id); ok {
-					if len(out) >= maxRecords {
-						return nil, fmt.Errorf("too many release records")
-					}
-					out = append(out, r)
+				if len(out) >= maxRecords {
+					return nil, fmt.Errorf("too many release records")
 				}
+				out = append(out, datRelease(name, id))
 				if err := d.Skip(); err != nil {
 					return nil, err
 				}
