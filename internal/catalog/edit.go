@@ -27,7 +27,7 @@ func changed(r sql.Result, err error) error {
 
 func Choose(db *sql.DB, item, game int64) error {
 	return changed(db.Exec(`UPDATE items SET manual=?,omitted=0 WHERE id=? AND EXISTS
-(SELECT 1 FROM versions v WHERE v.item=items.id AND v.sha=items.current_sha AND v.format='nsf') AND EXISTS
+(SELECT 1 FROM versions v WHERE v.item=items.id AND v.sha=items.current_sha AND v.format IN ('nsf','nsfe')) AND EXISTS
 (SELECT 1 FROM games WHERE id=? AND active=1)`, game, item, game))
 }
 func SetOmitted(db *sql.DB, item int64, omit bool) error {
@@ -61,13 +61,13 @@ func Revise(db *sql.DB, oldID, newID int64) error {
 	var sha string
 	err = tx.QueryRow(`SELECT n.current_sha FROM items n JOIN versions nv ON nv.item=n.id AND nv.sha=n.current_sha,
  items o JOIN versions ov ON ov.item=o.id AND ov.sha=o.current_sha
- WHERE o.id=? AND n.id=? AND n.id<>o.id AND nv.format=ov.format AND nv.tracks=ov.tracks
+ WHERE o.id=? AND n.id=? AND n.id<>o.id AND nv.format=ov.format AND nv.tracks=ov.tracks AND nv.inventory_only=ov.inventory_only
  AND n.manual IS NULL AND n.omitted=0 AND n.credit='' AND NOT EXISTS(SELECT 1 FROM labels WHERE item=n.id)
  AND (SELECT count(*) FROM versions WHERE item=n.id)=1
  AND EXISTS(SELECT 1 FROM paths WHERE sha=n.current_sha)
  AND NOT EXISTS(SELECT 1 FROM paths WHERE sha=o.current_sha)`, oldID, newID).Scan(&sha)
 	if err == sql.ErrNoRows {
-		return fmt.Errorf("revision requires absent old and present uncurated new items with equal format and track count")
+		return fmt.Errorf("revision requires absent old and present uncurated new items with equal format, track count and v1 eligibility")
 	}
 	if err != nil {
 		return err

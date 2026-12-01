@@ -12,9 +12,9 @@ The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music
 
 ## Data and licensing
 
-Only synthetic or explicitly redistributable fixture music belongs in this public repository. Keep copyrighted music, ROMs, artwork without distribution rights, personal catalogs and generated private packs outside Git. The Builder will work with music files supplied lawfully by the owner, not acquire copyrighted game content automatically.
+Only synthetic or explicitly redistributable fixture music belongs in this public repository. Keep copyrighted music, ROMs, artwork without distribution rights, personal catalogs and generated private packs outside Git. Use lawfully supplied music or an explicit, rights-cleared acquisition configuration.
 
-## Build and verify 0.5.1
+## Build and verify 0.5.2
 
 From the repository root with Go 1.26 or later:
 
@@ -29,6 +29,10 @@ go build -o cirrus ./cmd/cirrus
 Validation exits successfully only after checking the archive, metadata, payloads and track mappings. Inspection prints the validated manifest as JSON. Both commands report failures on stderr and exit with status 1. Invalid command syntax exits with status 2.
 
 To reproduce the two public reference packs, run `python3 examples/generate.py` and `git diff --exit-code -- examples/`. Python is needed only for fixture regeneration. CI runs Go tests, vet, fixture reproduction and cross-compiles the CLI for Linux, macOS and Windows. Builder agents may merge eligible PRs under the quality gates in AGENTS.md; the iPhone Player retains its manual merge policy.
+
+## Acquire approved downloads
+
+Run `cirrus acquire --dry-run CONFIG WORKSPACE` to validate the plan first. See the [acquisition guide](docs/acquisition.md) and [B6B pilot results](docs/b6b-pilot.md).
 
 ## Inventory NES sources and estimate capacity
 

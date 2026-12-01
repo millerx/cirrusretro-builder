@@ -40,9 +40,10 @@ B1 merged via PR #1; owner confirmed completion.
 - Establish a private local workspace and evaluate NES soundtrack and metadata sources. Verify with original synthetic fixtures. A real-world collection size and coverage assessment depends on lawful source material.
 - Acceptance covers local CLI and synthetic validation, cross-platform CI and independent review. See the [inventory guide](docs/source-inventory.md) and [source assessment](docs/providers.md#b6a-nes-music-source-assessment-2026-11-30).
 
-### B6B — Rights-cleared NES-US pilot and curation (planned)
-- Inventory a lawful pilot and measure US release matching, credits, format feasibility and actual package capacity. Use the private catalog for reviewed choices and provenance.
-- Use those results to scope the first personal collection and inform a proposed v2 contract.
+### B6B — Source acquisition and pilot curation (0.5.2)
+
+- Software scope covers opt-in acquisition, a broader No-Intro evidence import and private curation of inspected NSF and NSFe candidates.
+- A rights-cleared technical pilot exercised real native sources. Historical commercial US soundtrack acquisition, DAT export and commercial matching accuracy remain pending. See the [pilot results and v2 recommendations](docs/b6b-pilot.md).
 
 ### B6C — Personal NES-US collection (0.6.0, planned)
 - Curate an agreed, lawfully sourced NES-US collection and verify a real offline package with the Player after separate Player importer work.

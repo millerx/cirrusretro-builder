@@ -10,7 +10,7 @@ cirrus validate /private/rev1.cirruspack
 cirrus inspect /private/rev1.cirruspack
 ```
 
-Build selects matched and manually chosen US NES releases. It prints the number of games, files and tracks generated plus skipped item counts by reason. Unmatched, ambiguous, omitted and out-of-scope records stay in the working catalog. Stale explicit selections, missing selected US inputs, missing rights or changed bytes stop the build. To retire an item from a collection, explicitly omit it. Re-sync after renaming a source file or its duplicate copies.
+Build selects supported v1 NSF payloads for matched and manually chosen US NES releases. Inventory-only NSF and NSFe candidates are reported under `outside-v1-profile`. It prints the number of games, files and tracks generated plus skipped item counts by reason. Unmatched, ambiguous, omitted and out-of-scope records stay in the working catalog. Stale explicit selections, missing selected US inputs, missing rights or changed bytes stop the build. To retire an item from a collection, explicitly omit it. Re-sync after renaming a source file or its duplicate copies.
 
 One selected native NSF supplies one soundtrack, with one track per subsong in native order. The first cataloged path in lexical order supplies the exact bytes. The database's persistent game and music IDs determine archive IDs and member names. A title correction, file rename or approved same-layout replacement keeps the assigned IDs. Unlabeled subsongs display as Track 1, Track 2 and so on. Keep the working database across revisions. A newly initialized database can assign different identities.
 

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 
 	"github.com/millerx/cirrusretro-builder/internal/pack"
 	"github.com/millerx/cirrusretro-builder/internal/scan"
@@ -13,7 +15,21 @@ import (
 func main() {
 	args := os.Args[1:]
 	if len(args) == 1 && args[0] == "version" {
-		fmt.Println("0.5.1")
+		fmt.Println("0.5.2")
+		return
+	}
+	if len(args) > 0 && args[0] == "acquire" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		err := acquireCommand(ctx, args[1:], os.Stdout)
+		stop()
+		if err == flag.ErrHelp {
+			fmt.Fprintln(os.Stderr, "usage:", acquisitionUsage)
+			os.Exit(2)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	if len(args) > 0 {
@@ -68,7 +84,7 @@ func main() {
 		return
 	}
 	if len(args) != 2 || (args[0] != "validate" && args[0] != "inspect") {
-		fmt.Fprintln(os.Stderr, "usage: cirrus version | scan DIRECTORY | inventory DIRECTORY | provider ... | catalog ... | build ... | pack ... | {compare|validate-update} OLD NEW | {validate|inspect} PACK")
+		fmt.Fprintln(os.Stderr, "usage: cirrus version | scan DIRECTORY | inventory DIRECTORY | acquire ... | provider ... | catalog ... | build ... | pack ... | {compare|validate-update} OLD NEW | {validate|inspect} PACK")
 		os.Exit(2)
 	}
 	m, err := pack.Read(args[1])

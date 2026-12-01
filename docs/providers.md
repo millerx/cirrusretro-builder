@@ -4,13 +4,15 @@ Builder 0.3.0 imports release evidence only when the curator runs a provider com
 
 ## No-Intro NES DAT
 
-Use DAT-o-MATIC's normal manual export for Nintendo - Nintendo Entertainment System (Headered or Headerless). Supply the date of the source snapshot as YYYY-MM-DD. The CLI prints the resulting cache path.
+Use DAT-o-MATIC’s documented standard export for Nintendo - Nintendo Entertainment System (Headered or Headerless). Supply the date of the source snapshot as YYYY-MM-DD. The CLI prints the resulting cache path.
 
 ```sh
 cirrus provider no-intro /private/nes.dat 2026-01-30 /private/cache
 ```
 
-The XML adapter reads game and machine names and optional provider IDs. It retains the original release name, extracts the title and recognizes an explicit USA token including multi-territory lists. An unqualified USA entry is a candidate for review. Additional trailing annotations conservatively exclude revisions, prototypes, unofficial releases and other variants until a curator checks them. World alone supplies insufficient evidence for this USA import. Different revisions may yield the same display title. A provider ID, or the full DAT name when the ID is absent, identifies one record within this provider. Changes to a name-based key need reconciliation. ROM hashes identify ROM images and cannot match a native music payload.
+The adapter retains all release names, including regional variants, revisions, prototypes, and unlicensed releases. It recognizes an explicit USA token in single- and multi-territory tags. An unqualified USA entry is a candidate for review. Language tags preserve candidate status. Revisions, prereleases, unlicensed and other flagged variants are excluded from automatic eligibility. A World listing needs independent evidence of US availability. Add a confirmed US retail claim through the curator adapter with its separate evidence and terms.
+
+A provider ID, or the full DAT name when the ID is absent, identifies one record within this provider. Changes to a name-based key need reconciliation. ROM hashes identify the ROM images represented by the export. Music payload matching uses separate hashes. For the B6B export and source-status record, see the [pilot report](b6b-pilot.md#release-evidence).
 
 ## Curator NES release table
 
@@ -32,7 +34,7 @@ Region accepts uppercase two-letter codes, world or unknown. Status accepts reta
 
 ## Cache and freshness
 
-Each immutable JSON snapshot records the provider, NES platform, source credit, supplied source date, terms, input SHA-256 and ordered release records. The cache filename hashes the normalized snapshot, including its provenance. Repeating an import reuses an identical cache file. A changed source produces another snapshot, so curators can pin the evidence behind a decision. Imports accept UTF-8 files up to 32 MiB and at most 50,000 selected rows. Atomic publication uses hard links within a single local cache directory. Use a filesystem that supports hard links. Refresh explicitly with a newly obtained source file and its date.
+Each immutable JSON snapshot records the provider, NES platform, source credit, supplied source date, terms, input SHA-256 and ordered release records. The cache filename hashes the normalized snapshot, including its provenance. Repeating an import reuses an identical cache file. A changed source produces another snapshot, so curators can pin the evidence behind a decision. Imports accept UTF-8 files up to 32 MiB and at most 50,000 release rows. Atomic publication uses hard links within a single local cache directory. Use a filesystem that supports hard links. Refresh explicitly with a newly obtained source file and its date.
 
 ## Source assessment, 2026-11-28
 
