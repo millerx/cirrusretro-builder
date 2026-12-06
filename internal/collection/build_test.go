@@ -113,3 +113,58 @@ func TestPersonalCatalogWithNoProviderAndLaterEnrichment(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestUnresolvedGameCannotAbsorbCuratedAlternate(t *testing.T) {
+	dir := t.TempDir()
+	z, err := zip.OpenReader("../../examples/nes-v2.cirruspack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	db, err := catalog.Open(filepath.Join(t.TempDir(), "state.sqlite"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	install := func(name, member string) {
+		t.Helper()
+		b, err := fs.ReadFile(z, member)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(dir, name), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sync := func() *catalog.Report {
+		t.Helper()
+		if err := catalog.Sync(db, dir, nil); err != nil {
+			t.Fatal(err)
+		}
+		r, err := catalog.View(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	install("first", "music/base.nsfe")
+	dest := filepath.Join(t.TempDir(), "r1")
+	if _, err := PersonalNES(sync(), dir, "personal", 1, dest, "Origin", "CC0", ""); err != nil {
+		t.Fatal(err)
+	}
+	install("second", "music/mmc5.nsfe")
+	r := sync()
+	r.Games = []catalog.Game{{ID: 7, Title: "Confirmed", Region: "JP"}}
+	for i := range r.Items {
+		r.Items[i].GameID = 7
+		r.Items[i].Status = "manual"
+	}
+	if _, err = PersonalNES(r, dir, "personal", 2, dest+"2", "Origin", "CC0", dest); err != nil {
+		t.Fatal(err)
+	}
+	r.Items[0].GameID = 0
+	r.Items[0].Status = "unmatched"
+	if _, err = PersonalNES(r, dir, "personal", 3, dest+"3", "Origin", "CC0", dest+"2"); err == nil {
+		t.Fatal("quietly grouped unresolved game with prior release")
+	}
+}

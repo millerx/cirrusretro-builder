@@ -152,3 +152,16 @@ func TestV2ResourceBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrationRequiresConsistentConsole(t *testing.T) {
+	next := &Manifest{SchemaVersion: 2, Console: "nes"}
+	for _, names := range [][]string{{"music/genesis.vgm"}, {"music/nes.nsf", "music/snes.spc"}} {
+		old := &Manifest{SchemaVersion: 1}
+		for _, name := range names {
+			old.Files = append(old.Files, File{Path: name})
+		}
+		if err := compareBindings(old, next, entities(old), entities(next)); err == nil {
+			t.Fatalf("accepted migration of %v", names)
+		}
+	}
+}

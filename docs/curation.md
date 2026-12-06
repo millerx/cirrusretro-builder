@@ -3,7 +3,7 @@
 Keep a separate SQLite working database per collection. Back it up with the CLI closed. The database holds private paths, release evidence, matching decisions and stable local identities. Keep the database, its SQLite sidecar files, provider snapshots and music in private storage outside the public repository. A new database is created with owner-only file mode where the OS supports it.
 
 ```sh
-cirrus catalog sync DB MUSIC_DIRECTORY SNAPSHOT [SNAPSHOT...]
+cirrus catalog sync DB MUSIC_DIRECTORY [SNAPSHOT...]
 cirrus catalog report DB
 cirrus catalog choose DB ITEM GAME
 cirrus catalog label DB ITEM INDEX "Track title"

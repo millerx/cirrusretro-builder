@@ -111,7 +111,7 @@ func PersonalNES(r *catalog.Report, dir, collection string, revision int, out, s
 		}
 		if release.ID == 0 {
 			id = fmt.Sprintf("local-game-%d", item.ID)
-			if old := priorGame[sid]; old != "" && old != id {
+			if old := priorGame[sid]; (old != "" && old != id) || priorReleases[id] != 0 {
 				return fmt.Errorf("previously associated release for %q needs reconciliation", f.Path)
 			}
 			release.Title, release.Region = title, "unknown"

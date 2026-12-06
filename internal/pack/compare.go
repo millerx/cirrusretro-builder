@@ -123,6 +123,13 @@ func compareBindings(old, next *Manifest, before, after map[string]Entity) error
 	if old.SchemaVersion == 2 && old.Console != next.Console {
 		return fmt.Errorf("collection console changed")
 	}
+	if old.SchemaVersion == 1 {
+		for _, f := range old.Files {
+			if payloadConsole(f.Path) != next.Console {
+				return fmt.Errorf("v1 payload %s is outside the successor console", f.Path)
+			}
+		}
+	}
 	type selector struct {
 		hash  string
 		index int

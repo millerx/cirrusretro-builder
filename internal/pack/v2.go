@@ -27,6 +27,18 @@ func envelope(version int) archiveLimits {
 	}
 	return archiveLimits{MaxArchiveBytes, MaxManifestBytes, 128 << 10, MaxPayloads, member}
 }
+func payloadConsole(name string) string {
+	switch path.Ext(name) {
+	case ".nsf", ".nsfe":
+		return "nes"
+	case ".spc":
+		return "snes"
+	case ".vgm":
+		return "genesis"
+	}
+	return ""
+}
+
 func v2Field(key string) bool {
 	switch key {
 	case "console", "original_license", "release_type", "attribution", "composer", "duration_ms", "fade_ms", "sound_effect":
@@ -50,7 +62,7 @@ func (m *Manifest) validateV2(counts map[string]int, native map[string]*inventor
 	owners := map[string]string{}
 	hashes := map[string]bool{}
 	for _, f := range m.Files {
-		console := map[string]string{".nsf": "nes", ".nsfe": "nes", ".spc": "snes", ".vgm": "genesis"}[path.Ext(f.Path)]
+		console := payloadConsole(f.Path)
 		if m.Console != console || hashes[f.SHA256] {
 			return fmt.Errorf("console mismatch or duplicate payload at %s", f.Path)
 		}
