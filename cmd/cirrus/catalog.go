@@ -10,7 +10,7 @@ import (
 	"github.com/millerx/cirrusretro-builder/internal/catalog"
 )
 
-const catalogUsage = "cirrus catalog {sync DB DIR SNAPSHOT... | report DB | choose DB ITEM GAME | omit DB ITEM | auto DB ITEM | label DB ITEM INDEX TITLE | credit DB ITEM REGION SOURCE RIGHTS | revise DB OLD NEW}"
+const catalogUsage = "cirrus catalog {sync DB DIR [SNAPSHOT...] | report DB | choose DB ITEM GAME | omit DB ITEM | auto DB ITEM | label DB ITEM INDEX TITLE | credit DB ITEM REGION SOURCE RIGHTS | revise DB OLD NEW}"
 
 func catalogCommand(args []string) error {
 	if len(args) < 2 {
@@ -18,7 +18,7 @@ func catalogCommand(args []string) error {
 	}
 	op := args[0]
 	n := len(args)
-	valid := (op == "sync" && n >= 4) || (op == "report" && n == 2) || ((op == "omit" || op == "auto") && n == 3) || ((op == "choose" || op == "revise") && n == 4) || (op == "label" && n == 5) || (op == "credit" && n == 6)
+	valid := (op == "sync" && n >= 3) || (op == "report" && n == 2) || ((op == "omit" || op == "auto") && n == 3) || ((op == "choose" || op == "revise") && n == 4) || (op == "label" && n == 5) || (op == "credit" && n == 6)
 	if !valid {
 		return flag.ErrHelp
 	}

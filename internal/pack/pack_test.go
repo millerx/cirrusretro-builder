@@ -42,7 +42,7 @@ func TestInvalidPackages(t *testing.T) {
 		{"oversize-json", "manifest.json", func(_ *zip.FileHeader, b []byte) []byte { return append(b, make([]byte, 1<<20)...) }},
 	}
 	replacements := [][3]string{
-		{"version", `"schema_version": 1`, `"schema_version": 2`},
+		{"version", `"schema_version": 1`, `"schema_version": 3`},
 		{"unknown-field", `"revision"`, `"revisions"`},
 		{"case-alias", `"revision"`, `"Revision"`},
 		{"duplicate-key", `"revision": 1`, `"revision": 1, "revision": 2`},

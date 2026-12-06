@@ -2,6 +2,8 @@
 
 Builder 0.5.1 adds an offline, read-only inventory for NSF and NSFe. It reads local files as data and leaves the original bytes in place. The existing `scan` command remains the input to v1 curation and validation. Use `inventory` first to judge coverage and identify sources that need review.
 
+Builder 0.5.3 also inventories the bounded legacy NSF marker and Player-compatible flat NSFe programs extending past the initial ROM window. For the personal collection, `build-v2` runs the stricter native package checks and emits a per-source omission report. [B6C generation and measurements](b6c-handoff.md)
+
 ## Private workspace
 
 On macOS, the collection root is `$HOME/Library/Application Support/Cirrus Retro Builder/nes-us`. Keep the whole tree outside the checkout, its worktrees and any shared or cloud-synced location. On another OS, choose an equivalent private local root.

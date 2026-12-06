@@ -3,7 +3,7 @@
 Keep a separate SQLite working database per collection. Back it up with the CLI closed. The database holds private paths, release evidence, matching decisions and stable local identities. Keep the database, its SQLite sidecar files, provider snapshots and music in private storage outside the public repository. A new database is created with owner-only file mode where the OS supports it.
 
 ```sh
-cirrus catalog sync DB MUSIC_DIRECTORY SNAPSHOT [SNAPSHOT...]
+cirrus catalog sync DB MUSIC_DIRECTORY [SNAPSHOT...]
 cirrus catalog report DB
 cirrus catalog choose DB ITEM GAME
 cirrus catalog label DB ITEM INDEX "Track title"
@@ -13,7 +13,7 @@ cirrus catalog auto DB ITEM
 cirrus catalog revise DB OLD_ITEM NEW_ITEM
 ```
 
-**Sync.** Each invocation supplies the complete current input directory and one content-addressed cache file per provider/source namespace. Use the paths printed by the provider commands. Sync atomically replaces current paths and active release evidence. A failed scan or invalid cache rolls back the refresh. Omitted snapshots retire their release claims until reintroduced. Rows retain provider identity, original title, terms, source date and source hash. Reimport a refreshed snapshot with the same provider, source credit and row key to update a game without changing its ID. Keep the source credit stable as part of the namespace.
+**Sync.** Supply the complete current music directory on each invocation. With no snapshots, sync refreshes the observed paths and retains all active provider evidence. A new database can start without a provider. When supplying snapshots, include one content-addressed cache file per provider/source namespace you want to keep active. Use the paths printed by the provider commands. Sync then replaces the paths and active evidence together. Providers left out of this replacement set retire until reintroduced. A failed scan or invalid snapshot rolls back the refresh. Rows retain provider identity, original title, terms, source date and source hash. Reimport a refreshed snapshot with the same provider, source credit and row key to update a game without changing its ID. Keep the source credit stable as part of the namespace.
 
 **Matching.** The JSON report lists active games and persistent music items. A unique confirmed US retail NES release can match an inspected NSF or NSFe embedded game tag after case folding to lowercase and whitespace normalization. Multiple viable same-title US rows remain ambiguous unless a curator selects a record. Excluded No-Intro variants stay visible as evidence and require review when they are the only US listings. An independent same-title curator and No-Intro candidate can describe distinct releases. The title alone cannot link those rows. A World candidate is shown when no US rows share the title. If no such evidence matches, the report can suggest US titles that differ in punctuation, spacing or article order. Suggested titles require an explicit choice, even when there is only one suggestion. Confirm US distribution through attributable curator evidence before selection for a US collection. Music filenames, ROM hashes, album titles and source regions supply no automatic release evidence. Other formats remain visible for later console support. Inspect the candidate game IDs, original records and terms before using choose. Choosing a particular active record explicitly permits an exception to automatic eligibility. A retired manual target is reported as stale.
 

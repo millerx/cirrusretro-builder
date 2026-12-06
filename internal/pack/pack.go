@@ -1,12 +1,11 @@
-// Package pack reads and validates version 1 Cirrus collections without extracting files.
+// Package pack reads and validates versioned Cirrus collections without extracting files.
 package pack
 
 import (
-	"github.com/millerx/cirrusretro-builder/internal/music"
-
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
@@ -16,39 +15,51 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/millerx/cirrusretro-builder/internal/inventory"
+	"github.com/millerx/cirrusretro-builder/internal/limits"
+	"github.com/millerx/cirrusretro-builder/internal/music"
 )
 
 // These limits apply to the existing v1 archive envelope.
 const (
-	MaxArchiveBytes  = 32 << 20
-	MaxManifestBytes = 1 << 20
-	MaxPayloads      = 255
-	maxMembers       = MaxPayloads + 1
+	MaxArchiveBytes  = limits.V1Archive
+	MaxManifestBytes = limits.V1Manifest
+	MaxPayloads      = limits.V1Payloads
 )
 
 type Manifest struct {
-	SchemaVersion int    `json:"schema_version"`
-	Collection    string `json:"collection_id"`
-	Revision      int    `json:"revision"`
-	Games         []Game `json:"games"`
-	Files         []File `json:"files"`
+	programs      map[string]string // Verified program signatures for comparing NES retags.
+	SchemaVersion int               `json:"schema_version"`
+	Collection    string            `json:"collection_id"`
+	Console       string            `json:"console,omitempty"`
+	Revision      int               `json:"revision"`
+	Games         []Game            `json:"games"`
+	Files         []File            `json:"files"`
 }
 type Game struct {
-	ID            string       `json:"id"`
-	Title         string       `json:"title"`
-	ReleaseRegion string       `json:"release_region"`
-	Soundtracks   []Soundtrack `json:"soundtracks"`
+	OriginalLicense *string      `json:"original_license,omitempty"`
+	ReleaseType     *string      `json:"release_type,omitempty"`
+	ID              string       `json:"id"`
+	Title           string       `json:"title"`
+	ReleaseRegion   string       `json:"release_region"`
+	Soundtracks     []Soundtrack `json:"soundtracks"`
 }
 type Soundtrack struct {
-	ID     string  `json:"id"`
-	Title  string  `json:"title"`
-	Tracks []Track `json:"tracks"`
+	ID          string  `json:"id"`
+	Title       string  `json:"title"`
+	Attribution *string `json:"attribution,omitempty"`
+	Tracks      []Track `json:"tracks"`
 }
 type Track struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	File  string `json:"file"`
-	Index int    `json:"index"`
+	Composer    *string `json:"composer,omitempty"`
+	DurationMS  *int32  `json:"duration_ms,omitempty"`
+	FadeMS      *int32  `json:"fade_ms,omitempty"`
+	SoundEffect *bool   `json:"sound_effect,omitempty"`
+	ID          string  `json:"id"`
+	Title       string  `json:"title"`
+	File        string  `json:"file"`
+	Index       int     `json:"index"`
 }
 type File struct {
 	Path         string `json:"path"`
@@ -60,6 +71,7 @@ type File struct {
 
 var id = regexp.MustCompile("^[a-z][a-z0-9-]{0,63}$")
 var member = regexp.MustCompile(`^music/[a-z][a-z0-9-]{0,63}\.(nsf|spc|vgm)$`)
+var v2member = regexp.MustCompile(`^music/[a-z][a-z0-9-]{0,63}\.(nsf|nsfe|spc|vgm)$`)
 var region = regexp.MustCompile("^(?:[A-Z]{2}|unknown|world)$")
 
 func label(s string) bool { return strings.TrimSpace(s) != "" && utf8.RuneCountInString(s) <= 256 }
@@ -71,7 +83,22 @@ func Read(name string) (*Manifest, error) {
 
 // A comparison can reuse native validation for bytes already authenticated in
 // this invocation. Both archives still undergo envelope, CRC and SHA checks.
+// ListeningOrder returns default queue positions after full archive validation.
+func ListeningOrder(name string) (map[string][]string, error) {
+	order := map[string][]string{}
+	m, err := readWithOrder(name, nil, order)
+	if err != nil {
+		return nil, err
+	}
+	if m.SchemaVersion != 2 {
+		return nil, fmt.Errorf("listening order requires schema v2")
+	}
+	return order, nil
+}
 func readPack(name string, profiles map[string]int) (*Manifest, error) {
+	return readWithOrder(name, profiles, nil)
+}
+func readWithOrder(name string, profiles map[string]int, order map[string][]string) (*Manifest, error) {
 	f, err := os.Open(name)
 	if err != nil {
 		return nil, err
@@ -81,8 +108,8 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !st.Mode().IsRegular() || st.Size() > MaxArchiveBytes {
-		return nil, fmt.Errorf("expected regular archive up to 32 MiB")
+	if !st.Mode().IsRegular() || st.Size() > v2Archive {
+		return nil, fmt.Errorf("expected regular archive up to 256 MiB")
 	}
 	if err := checkDirectory(f, st.Size()); err != nil {
 		return nil, err
@@ -91,7 +118,7 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(z.File) > maxMembers {
+	if len(z.File) > v2Payloads+1 {
 		return nil, fmt.Errorf("too many entries")
 	}
 	entries := map[string]*zip.File{}
@@ -99,16 +126,16 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	for _, e := range z.File {
 		limit := uint64(music.MaxBytes)
 		if e.Name == "manifest.json" {
-			limit = MaxManifestBytes
-		} else if !member.MatchString(e.Name) {
+			limit = v2Manifest
+		} else if !v2member.MatchString(e.Name) {
 			return nil, fmt.Errorf("invalid member %q", e.Name)
 		}
 		if entries[e.Name] != nil || !e.Mode().IsRegular() || e.Flags & ^uint16(0x808) != 0 || e.Method != zip.Store || e.UncompressedSize64 > limit || e.UncompressedSize64 != e.CompressedSize64 {
 			return nil, fmt.Errorf("invalid ZIP entry %q", e.Name)
 		}
 		total += e.UncompressedSize64
-		if total > MaxArchiveBytes {
-			return nil, fmt.Errorf("collection exceeds 32 MiB")
+		if total > v2Archive {
+			return nil, fmt.Errorf("collection exceeds 256 MiB")
 		}
 		entries[e.Name] = e
 	}
@@ -136,12 +163,23 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
+	limits := envelope(m.SchemaVersion)
+	var end [22]byte
+	if _, err := f.ReadAt(end[:], st.Size()-22); err != nil {
+		return nil, err
+	}
+	if st.Size() > int64(limits.archive) || len(entries) > limits.files+1 || binary.LittleEndian.Uint32(end[12:]) > uint32(limits.directory) {
+		return nil, fmt.Errorf("archive exceeds v%d limits", m.SchemaVersion)
+	}
 	if len(m.Files) == 0 || len(m.Files)+1 != len(entries) {
 		return nil, fmt.Errorf("inventory differs from archive")
 	}
 	counts := map[string]int{}
+	m.programs = map[string]string{}
+	native := map[string]*inventory.NES{}
+	trackCount := 0
 	for _, file := range m.Files {
-		if !member.MatchString(file.Path) || counts[file.Path] != 0 || !region.MatchString(file.SourceRegion) || !label(file.Source) || !label(file.Rights) {
+		if !limits.names.MatchString(file.Path) || counts[file.Path] != 0 || !region.MatchString(file.SourceRegion) || !label(file.Source) || !label(file.Rights) {
 			return nil, fmt.Errorf("invalid file record %q", file.Path)
 		}
 		b, err := read(file.Path)
@@ -152,9 +190,27 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 			return nil, fmt.Errorf("checksum mismatch for %q", file.Path)
 		}
 		ext := path.Ext(file.Path)
-		key := file.SHA256 + ext
+		key := fmt.Sprintf("%d/%s%s", m.SchemaVersion, file.SHA256, ext)
 		n := profiles[key]
-		if n == 0 {
+		if m.SchemaVersion == 2 && (ext == ".nsf" || ext == ".nsfe") {
+			info, err := inventory.PlayerNES(b)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", file.Path, err)
+			}
+			if "."+info.Format != ext {
+				return nil, fmt.Errorf("music format differs from extension")
+			}
+			n = info.NES.NativeCount
+			// Only index, playlist, classification and timing presence are needed
+			// after this member. Release untrusted display strings immediately.
+			for i := range info.NES.Tracks {
+				info.NES.Tracks[i].Title = ""
+				info.NES.Tracks[i].Author = ""
+			}
+			info.NES.UninspectedChunks = nil
+			native[file.Path] = info.NES
+			m.programs[file.Path] = info.ProgramProfileSHA256
+		} else if n == 0 {
 			n, err = music.TrackCount(ext, b)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", file.Path, err)
@@ -163,10 +219,29 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 				profiles[key] = n
 			}
 		}
+		if m.SchemaVersion == 1 && profiles != nil && ext == ".nsf" {
+			if info, err := inventory.PlayerNES(b); err == nil {
+				m.programs[file.Path] = info.ProgramProfileSHA256
+			}
+		}
+		if m.SchemaVersion == 2 {
+			trackCount += n
+			if trackCount > v2Tracks {
+				return nil, fmt.Errorf("too many native tracks")
+			}
+		}
 		counts[file.Path] = n
+	}
+	if m.SchemaVersion == 2 {
+		if err := m.validateV2(counts, native); err != nil {
+			return nil, err
+		}
 	}
 	if err := m.validate(counts); err != nil {
 		return nil, err
+	}
+	if order != nil && m.SchemaVersion == 2 {
+		m.listeningOrder(native, counts, order)
 	}
 	return m, nil
 }
@@ -210,11 +285,24 @@ func decode(data []byte) (*Manifest, error) {
 	if !utf8.Valid(data) || !json.Valid(data) {
 		return nil, fmt.Errorf("invalid UTF-8 JSON")
 	}
+	var header struct {
+		Version int `json:"schema_version"`
+	}
+	if err := json.Unmarshal(data, &header); err != nil {
+		return nil, err
+	}
+	if header.Version != 1 && header.Version != 2 {
+		return nil, fmt.Errorf("unsupported schema_version %d", header.Version)
+	}
+	if len(data) > envelope(header.Version).manifest {
+		return nil, fmt.Errorf("oversized manifest")
+	}
 	// The standard decoder accepts duplicate keys, case aliases and null scalars.
 	// Enforce the interchange grammar before decoding to Go types.
 	d := json.NewDecoder(bytes.NewReader(data))
-	var walk func(int) error
-	walk = func(depth int) error {
+	totals := map[string]int{}
+	var walk func(int, string) error
+	walk = func(depth int, field string) error {
 		if depth > 12 {
 			return fmt.Errorf("metadata nested too deeply")
 		}
@@ -234,18 +322,27 @@ func decode(data []byte) (*Manifest, error) {
 					return err
 				}
 				key := k.(string)
-				if keys[key] || strings.Trim(key, "abcdefghijklmnopqrstuvwxyz_") != "" && key != "sha256" {
+				if header.Version == 1 && v2Field(key) {
+					return fmt.Errorf("v2 field %q in v1 manifest", key)
+				}
+				if len(keys) >= 16 || keys[key] || strings.Trim(key, "abcdefghijklmnopqrstuvwxyz_") != "" && key != "sha256" {
 					return fmt.Errorf("invalid or duplicate key %q", key)
 				}
 				keys[key] = true
-				if err := walk(depth + 1); err != nil {
+				if err := walk(depth+1, key); err != nil {
 					return err
 				}
 			}
 			_, err = d.Token()
 		case json.Delim('['):
 			for d.More() {
-				if err := walk(depth + 1); err != nil {
+				if header.Version == 2 {
+					totals[field]++
+					if totals[field] > arrayLimit(field) {
+						return fmt.Errorf("too many %s entries", field)
+					}
+				}
+				if err := walk(depth+1, ""); err != nil {
 					return err
 				}
 			}
@@ -253,7 +350,7 @@ func decode(data []byte) (*Manifest, error) {
 		}
 		return err
 	}
-	if err := walk(0); err != nil {
+	if err := walk(0, ""); err != nil {
 		return nil, err
 	}
 	var m Manifest
@@ -262,8 +359,6 @@ func decode(data []byte) (*Manifest, error) {
 	if err := d.Decode(&m); err != nil {
 		return nil, err
 	}
-	if m.SchemaVersion != 1 {
-		return nil, fmt.Errorf("unsupported schema_version %d", m.SchemaVersion)
-	}
+
 	return &m, nil
 }

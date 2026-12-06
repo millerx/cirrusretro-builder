@@ -11,7 +11,7 @@ const (
 	maxTrackList = 65536
 )
 
-func inspectNSFe(r *File, b []byte) error {
+func inspectNSFe(r *File, b []byte, player bool) error {
 	chunks := make(map[string][]byte)
 	var ended bool
 	var uninspected []string
@@ -35,6 +35,11 @@ func inspectNSFe(r *File, b []byte) error {
 		chunk := rest[:size]
 		rest = rest[size:]
 		chunks[name] = chunk
+		if player {
+			if err := checkPlayerChunk(name, chunk, rest, chunks); err != nil {
+				return err
+			}
+		}
 		switch name {
 		case "DATA":
 			if _, ok := chunks["INFO"]; !ok {
@@ -93,7 +98,7 @@ func inspectNSFe(r *File, b []byte) error {
 		n.NSF2Flags = &value
 		r.Variants = append(r.Variants, "NSFe NSF2 extensions")
 	}
-	if err := n.validateProgram(len(program)); err != nil {
+	if err := n.validateProgram(len(program), player); err != nil {
 		return err
 	}
 	if vrc7, ok := chunks["VRC7"]; ok {

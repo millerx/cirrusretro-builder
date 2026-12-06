@@ -16,15 +16,18 @@ import (
 // Sync replaces the observed inventory and active provider set together.
 // Historical rows and manual decisions survive absence and failed refreshes.
 func Sync(db *sql.DB, dir string, caches []string) error {
-	if len(caches) == 0 {
-		return fmt.Errorf("at least one provider snapshot is required")
-	}
+
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err = tx.Exec("UPDATE games SET active=0; DELETE FROM paths"); err != nil {
+	if len(caches) > 0 {
+		if _, err = tx.Exec("UPDATE games SET active=0"); err != nil {
+			return err
+		}
+	}
+	if _, err = tx.Exec("DELETE FROM paths"); err != nil {
 		return err
 	}
 	seen := map[[2]string]bool{}
