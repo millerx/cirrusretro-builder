@@ -45,10 +45,15 @@ B1 merged via PR #1; owner confirmed completion.
 - Software scope covers opt-in acquisition, a broader No-Intro evidence import and private curation of inspected NSF and NSFe candidates.
 - A rights-cleared technical pilot and a separate personal-use commercial pilot exercised real NSF and NSFe sources. The commercial pilot used the official NES DAT and independent retail evidence, and exercised v1 generation for eligible NSF. See the [pilot results and v2 recommendations](docs/b6b-pilot.md).
 
-### B6C — Personal NES music library (0.6.0, planned)
-- Make the owner's full lawfully supplied NES music library available for offline playback. Include games without a No-Intro match, games originally released without a Nintendo license, and sources with unknown release or rip regions. The US commercial selection is an optional curated view.
-- Keep all original files. Test the native formats and declared expansion audio against the supported decoders. Give each still-unplayable music file a format or decoder diagnosis and retain it for compatible handling.
-- Verify a real offline library package with the Player after separate contract and importer work. Native NSFe remains an approved objective for that work. Agree on the format profiles, capacity and migration before implementation.
+### B6C — Cirruspack v2 contract and generation (0.5.3)
+
+- Implements an independently validated single-console classic ZIP, native NSF/NSFe, stable native identity, authored playlists, timing precedence and checked v1 migration. V1 import compatibility remains a separate supported contract.
+- The private engineering candidate includes all 716 supplied music files and 20,834 native subsongs. Release matching, territory and original game licensing enrich the collection. Unresolved games and alternate soundtracks remain accessible.
+- Acceptance evidence, measured resource limits and Player regression requirements are in the [B6C handoff](docs/b6c-handoff.md).
+
+### B6D — Personal NES library acceptance (planned)
+
+- After separate Player v2 implementation, verify offline import, upgrade, favorites, queue ordering, timing, seeking and known decoder limitations on the owner's iPhone. Confirm physical acceptance with the owner.
 
 ### B7 — SNES and Genesis expansion (0.7.0; proposed)
 - Adapt source formats, content organization and catalog enrichment; retain the same stable package contract where practical.

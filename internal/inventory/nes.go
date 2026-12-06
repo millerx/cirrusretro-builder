@@ -49,7 +49,7 @@ func inspectNSF(r *File, b []byte) error {
 	version := b[5]
 	n := &NES{NSFVersion: &version}
 	r.NES = n
-	if version != 1 && version != 2 {
+	if version != 1 && version != 2 && !(version == 255 && legacyHeader(b)) {
 		r.Variants = append(r.Variants, fmt.Sprintf("NSF version %d", version))
 		return nil
 	}
@@ -75,7 +75,7 @@ func inspectNSF(r *File, b []byte) error {
 	if len(program) == 0 {
 		return fmt.Errorf("empty NSF program")
 	}
-	if err := n.validateProgram(len(program)); err != nil {
+	if err := n.validateProgram(len(program), false); err != nil {
 		return err
 	}
 	for i, field := range creditFields[:3] {
@@ -92,7 +92,7 @@ func (n *NES) setAddresses(b []byte) {
 	n.load, n.init, n.play = le.Uint16(b), le.Uint16(b[2:]), le.Uint16(b[4:])
 }
 
-func (n *NES) validateProgram(size int) error {
+func (n *NES) validateProgram(size int, extraROM bool) error {
 	if n.NativeCount == 0 || n.Start < 1 || n.Start > n.NativeCount {
 		return fmt.Errorf("invalid native subsong count or starting subsong")
 	}
@@ -107,7 +107,7 @@ func (n *NES) validateProgram(size int) error {
 		return fmt.Errorf("invalid NES program addresses")
 	}
 	limit := 0x10000 - int(n.load)
-	if n.banked {
+	if n.banked || extraROM {
 		limit = 1<<20 - int(n.load&0xfff)
 	}
 	if size > limit {
@@ -128,6 +128,13 @@ func (r *File) setCredit(field, value string) {
 func (r *File) displayText(field string, b []byte) string {
 	value, _, _ := bytes.Cut(b, []byte{0})
 	s := strings.TrimSpace(strings.ToValidUTF8(string(value), "\uFFFD"))
+	if r.playerText && !utf8.Valid(value) {
+		chars := make([]rune, len(value))
+		for i, c := range value {
+			chars[i] = rune(c)
+		}
+		s = strings.TrimSpace(string(chars))
+	}
 	if !utf8.Valid(value) || strings.ContainsFunc(s, unicode.IsControl) {
 		if r.AmbiguousText == nil {
 			r.AmbiguousText = make(map[string][]byte)

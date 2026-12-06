@@ -17,7 +17,7 @@ import (
 )
 
 func ReadManifest(name string) (*Manifest, error) {
-	b, err := readRegular(os.DirFS(filepath.Dir(name)), filepath.Base(name), MaxManifestBytes)
+	b, err := readRegular(os.DirFS(filepath.Dir(name)), filepath.Base(name), v2Manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -54,18 +54,30 @@ func readRegular(tree fs.FS, name string, limit int64) ([]byte, error) {
 // For a curator manifest, archive names double as relative source paths. A
 // catalog export maps those names to private paths beneath the selected root.
 func Generate(m Manifest, dir, out string, sources map[string]string) error {
-	if len(m.Files) == 0 || len(m.Files) > MaxPayloads {
-		return fmt.Errorf("expected 1 to 255 music files")
+	return GenerateRevision(m, dir, out, sources, "")
+}
+
+// GenerateRevision checks the optional predecessor before atomically publishing.
+func GenerateRevision(m Manifest, dir, out string, sources map[string]string, previous string) error {
+	limits := envelope(m.SchemaVersion)
+	if len(m.Files) == 0 || len(m.Files) > limits.files {
+		return fmt.Errorf("file count outside schema limits")
 	}
 	m.Files = slices.Clone(m.Files)
 	slices.SortFunc(m.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
-	manifest, err := json.MarshalIndent(m, "", "  ")
+	var manifest []byte
+	var err error
+	if m.SchemaVersion == 2 {
+		manifest, err = json.Marshal(m)
+	} else {
+		manifest, err = json.MarshalIndent(m, "", "  ")
+	}
 	if err != nil {
 		return err
 	}
 	manifest = append(manifest, '\n')
-	if len(manifest) > MaxManifestBytes {
-		return fmt.Errorf("manifest exceeds 1 MiB")
+	if len(manifest) > limits.manifest {
+		return fmt.Errorf("manifest exceeds schema limit")
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -84,7 +96,7 @@ func Generate(m Manifest, dir, out string, sources map[string]string) error {
 	}
 	total := len(manifest)
 	for i, file := range m.Files {
-		if !member.MatchString(file.Path) || (i > 0 && file.Path == m.Files[i-1].Path) {
+		if !limits.names.MatchString(file.Path) || (i > 0 && file.Path == m.Files[i-1].Path) {
 			return fmt.Errorf("invalid or duplicate payload %q", file.Path)
 		}
 		source := file.Path
@@ -96,8 +108,8 @@ func Generate(m Manifest, dir, out string, sources map[string]string) error {
 			return err
 		}
 		total += len(b)
-		if total > MaxArchiveBytes {
-			return fmt.Errorf("collection exceeds 32 MiB")
+		if total > limits.archive {
+			return fmt.Errorf("collection exceeds schema limit")
 		}
 		if fmt.Sprintf("%x", sha256.Sum256(b)) != file.SHA256 {
 			return fmt.Errorf("source bytes differ for %q", file.Path)
@@ -112,7 +124,15 @@ func Generate(m Manifest, dir, out string, sources map[string]string) error {
 	if err = tmp.Close(); err != nil {
 		return err
 	}
-	if _, err = Read(tmp.Name()); err != nil {
+	if previous != "" {
+		diff, err := Compare(previous, tmp.Name())
+		if err != nil {
+			return err
+		}
+		if err = diff.ValidateUpdate(); err != nil {
+			return err
+		}
+	} else if _, err = Read(tmp.Name()); err != nil {
 		return err
 	}
 	return os.Link(tmp.Name(), out)

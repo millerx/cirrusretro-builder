@@ -12,10 +12,40 @@ import (
 	"github.com/millerx/cirrusretro-builder/internal/pack"
 )
 
-const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | pack MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
+const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
 
 func buildCommand(args []string) error {
 	switch args[0] {
+	case "build-v2":
+		opts := flag.NewFlagSet("build-v2", flag.ContinueOnError)
+		source := opts.String("source", "", "default source credit for uncredited items")
+		rights := opts.String("rights", "", "documented usage basis for uncredited items")
+		prev := opts.String("previous", "", "prior revision to validate before publication")
+		if err := opts.Parse(args[1:]); err != nil {
+			return err
+		}
+		a := opts.Args()
+		if len(a) != 5 {
+			return flag.ErrHelp
+		}
+		rev, err := strconv.Atoi(a[3])
+		if err != nil {
+			return err
+		}
+		db, err := catalog.Open(a[0], false)
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		r, err := catalog.View(db)
+		if err != nil {
+			return err
+		}
+		report, buildErr := collection.PersonalNES(r, a[1], a[2], rev, a[4], *source, *rights, *prev)
+		if err = json.NewEncoder(os.Stdout).Encode(report); err != nil {
+			return err
+		}
+		return buildErr
 	case "build":
 		if len(args) != 6 {
 			return flag.ErrHelp
@@ -39,14 +69,20 @@ func buildCommand(args []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(s)
 	case "pack":
-		if len(args) != 4 {
+		opts := flag.NewFlagSet("pack", flag.ContinueOnError)
+		prev := opts.String("previous", "", "prior revision")
+		if err := opts.Parse(args[1:]); err != nil {
+			return err
+		}
+		args = opts.Args()
+		if len(args) != 3 {
 			return flag.ErrHelp
 		}
-		m, err := pack.ReadManifest(args[1])
+		m, err := pack.ReadManifest(args[0])
 		if err != nil {
 			return err
 		}
-		return pack.Generate(*m, args[2], args[3], nil)
+		return pack.GenerateRevision(*m, args[1], args[2], nil, *prev)
 	default:
 		if len(args) != 3 {
 			return flag.ErrHelp

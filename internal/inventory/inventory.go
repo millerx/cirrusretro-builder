@@ -15,6 +15,7 @@ import (
 )
 
 type File struct {
+	playerText           bool
 	Kind                 string            `json:"kind"`
 	Path                 string            `json:"path"`
 	Bytes                int64             `json:"bytes"`
@@ -63,6 +64,12 @@ type programSources struct{ nsf, nsfe string }
 // Walk streams a file record for each non-directory entry in lexical order.
 // Filesystem and output errors stop the walk before a summary is returned.
 func Walk(dir string, emit func(File) error) (Summary, error) {
+	return walk(dir, false, emit)
+}
+
+// WalkPlayer checks every supplied entry against the v2 personal NES profiles.
+func WalkPlayer(dir string, emit func(File) error) (Summary, error) { return walk(dir, true, emit) }
+func walk(dir string, player bool, emit func(File) error) (Summary, error) {
 	s := Summary{
 		Kind: "summary", InventoryVersion: 1,
 		Formats: make(map[string]FormatTotals), Statuses: make(map[string]int),
@@ -87,7 +94,7 @@ func Walk(dir string, emit func(File) error) (Summary, error) {
 		}
 		r := File{Kind: "file", Path: name, Status: "skipped", Reason: "not a regular file"}
 		if entry.Type().IsRegular() {
-			if err := inspectFile(root, entry, &r); err != nil {
+			if err := inspectFile(root, entry, &r, player); err != nil {
 				return fmt.Errorf("%q: %w", name, err)
 			}
 			if r.Bytes > math.MaxInt64-s.SourceBytes {
@@ -161,7 +168,7 @@ func Walk(dir string, emit func(File) error) (Summary, error) {
 	return s, nil
 }
 
-func inspectFile(root *os.Root, entry fs.DirEntry, r *File) error {
+func inspectFile(root *os.Root, entry fs.DirEntry, r *File, player bool) error {
 	before, err := entry.Info()
 	if err != nil {
 		return err
@@ -212,7 +219,18 @@ func inspectFile(root *os.Root, entry fs.DirEntry, r *File) error {
 	if int64(len(b)) != r.Bytes || after.Size() != st.Size() || !after.ModTime().Equal(st.ModTime()) {
 		return fmt.Errorf("source changed during inventory")
 	}
-	inspectNES(r, b)
+	if player {
+		info, err := PlayerNES(b)
+		r.SHA256 = fmt.Sprintf("%x", sha256.Sum256(b))
+		if err != nil {
+			r.Status, r.Reason = "unsupported", err.Error()
+			return nil
+		}
+		info.Path, info.Kind, info.SHA256, info.Status = r.Path, r.Kind, r.SHA256, "inspected"
+		*r = info
+	} else {
+		inspectNES(r, b)
+	}
 	return nil
 }
 
@@ -240,7 +258,17 @@ func inspectNES(r *File, b []byte) {
 		parsed.V1ProfileAccepted = profileErr == nil
 		err = inspectNSF(&parsed, b)
 	} else {
-		err = inspectNSFe(&parsed, b)
+		err = inspectNSFe(&parsed, b, false)
+		if err != nil {
+			// The Player can map ROM beyond the initial flat NSFe window.
+			if compatible, profileErr := PlayerNES(b); profileErr == nil {
+				parsed = compatible
+				parsed.SHA256 = r.SHA256
+				parsed.Path = r.Path
+				parsed.Kind = r.Kind
+				err = nil
+			}
+		}
 	}
 	if err != nil {
 		r.Status, r.Reason = "malformed", err.Error()

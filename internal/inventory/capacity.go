@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/millerx/cirrusretro-builder/internal/limits"
 	"github.com/millerx/cirrusretro-builder/internal/music"
-	"github.com/millerx/cirrusretro-builder/internal/pack"
 )
 
 type Capacity struct {
@@ -27,10 +27,10 @@ func newCapacity() Capacity {
 	// Classic stored ZIP records emitted by Builder need two copies of each
 	// member name, fixed local/central headers and an end record. A longest
 	// v1 music name is 74 bytes. Reserve a full set and room for descriptors.
-	const zipReserve = 22 + (pack.MaxPayloads+1)*(30+46+2*74+16)
+	const zipReserve = 22 + (limits.V1Payloads+1)*(30+46+2*74+16)
 	return Capacity{
-		PayloadsPerPackLimit: pack.MaxPayloads, PayloadBytesLimit: music.MaxBytes,
-		ArchiveBytesLimit: pack.MaxArchiveBytes, ManifestBytesLimit: pack.MaxManifestBytes,
+		PayloadsPerPackLimit: limits.V1Payloads, PayloadBytesLimit: music.MaxBytes,
+		ArchiveBytesLimit: limits.V1Archive, ManifestBytesLimit: limits.V1Manifest,
 		ZipBytesReserved: zipReserve,
 	}
 }

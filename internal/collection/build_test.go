@@ -59,3 +59,57 @@ func TestCatalogExport(t *testing.T) {
 		t.Fatal("silently dropped missing selected input")
 	}
 }
+
+func TestPersonalCatalogWithNoProviderAndLaterEnrichment(t *testing.T) {
+	dir := t.TempDir()
+	z, err := zip.OpenReader("../../examples/nes-v2.cirruspack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	b, err := fs.ReadFile(z, "music/mmc5.nsfe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"alternate", "copy"} {
+		if err = os.WriteFile(filepath.Join(dir, name), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = os.WriteFile(filepath.Join(dir, "notes"), []byte("sidecar"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := catalog.Open(filepath.Join(t.TempDir(), "work.sqlite"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err = catalog.Sync(db, dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	r, err := catalog.View(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(t.TempDir(), "one")
+	report, err := PersonalNES(r, dir, "test", 1, dest, "Synthetic study", "CC0", "")
+	if err != nil || len(report.Omitted) != 2 || len(report.Unresolved) != 1 || report.Files != 1 || report.Tracks != 4 {
+		t.Fatal(report, err)
+	}
+	m, err := pack.Read(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := m.Games[0].ID
+	r.Items[0].GameID = 7
+	r.Items[0].Status = "manual"
+	r.Games = []catalog.Game{{ID: 7, Title: "Updated", Region: "JP"}}
+	_, err = PersonalNES(r, dir, "test", 2, dest+"2", "Synthetic study", "CC0", dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err = pack.Read(dest + "2")
+	if err != nil || m.Games[0].ID != id || m.Games[0].ReleaseRegion != "JP" {
+		t.Fatal(m, err)
+	}
+}

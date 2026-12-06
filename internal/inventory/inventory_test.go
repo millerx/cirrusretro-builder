@@ -313,7 +313,7 @@ func FuzzInspectNES(f *testing.F) {
 		case "nsf":
 			_ = inspectNSF(&record, b)
 		case "nsfe":
-			_ = inspectNSFe(&record, b)
+			_ = inspectNSFe(&record, b, false)
 		}
 	})
 }
