@@ -3,6 +3,7 @@ package catalog
 import (
 	"database/sql"
 	"strings"
+	"unicode"
 
 	"github.com/millerx/cirrusretro-builder/internal/provider"
 )
@@ -36,6 +37,7 @@ type Item struct {
 	GameID           int64          `json:"selected_game,omitempty"`
 	Candidates       []int64        `json:"candidates,omitempty"`
 	ExcludedVariants []int64        `json:"excluded_variants,omitempty"`
+	TitleSuggestions []int64        `json:"title_suggestions,omitempty"`
 	Region           string         `json:"source_region"`
 	Credit           string         `json:"source_credit,omitempty"`
 	Rights           string         `json:"rights,omitempty"`
@@ -48,6 +50,24 @@ type Report struct {
 
 func normalized(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }
 
+// titleSuggestionKey recognizes article ordering in release lists and treats
+// punctuation and spacing as presentation differences. Use it only for leads.
+func titleSuggestionKey(title string) string {
+	if i := strings.LastIndexByte(title, ','); i >= 0 {
+		article := normalized(title[i+1:])
+		switch article {
+		case "a", "an", "the":
+			title = article + " " + title[:i]
+		}
+	}
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, title)
+}
+
 // View reads a consistent snapshot. A match requires one US retail NES row
 // and no other US candidate with the same normalized embedded game title.
 func View(db *sql.DB) (*Report, error) {
@@ -59,6 +79,7 @@ func View(db *sql.DB) (*Report, error) {
 	report := Report{Games: []Game{}, Items: []Item{}}
 	games := map[int64]Game{}
 	byTitle := map[string][]int64{}
+	bySuggestedTitle := map[string][]int64{}
 	worldwide := map[string][]int64{}
 	excludedDAT := map[string][]int64{}
 	rows, err := tx.Query("SELECT id,title,region,status,provider,source,key,original,as_of,terms,source_sha FROM games WHERE active=1 ORDER BY id")
@@ -82,6 +103,9 @@ func View(db *sql.DB) (*Report, error) {
 			excludedDAT[key] = append(excludedDAT[key], g.ID)
 		case g.Region == "US":
 			byTitle[key] = append(byTitle[key], g.ID)
+			if suggestion := titleSuggestionKey(g.Title); g.Status != "excluded" && suggestion != "" {
+				bySuggestedTitle[suggestion] = append(bySuggestedTitle[suggestion], g.ID)
+			}
 		case g.Region == "world" && g.Status == "candidate":
 			worldwide[key] = append(worldwide[key], g.ID)
 		}
@@ -110,6 +134,9 @@ FROM items i JOIN versions v ON v.item=i.id AND v.sha=i.current_sha ORDER BY i.i
 			if len(item.Candidates) == 0 {
 				item.Candidates = worldwide[key]
 			}
+			if len(item.Candidates) == 0 && len(item.ExcludedVariants) == 0 {
+				item.TitleSuggestions = bySuggestedTitle[titleSuggestionKey(item.GameTag)]
+			}
 		}
 		switch {
 		case omitted:
@@ -130,7 +157,7 @@ FROM items i JOIN versions v ON v.item=i.id AND v.sha=i.current_sha ORDER BY i.i
 			} else {
 				item.Status = "needs-review"
 			}
-		case len(item.ExcludedVariants) != 0:
+		case len(item.ExcludedVariants) != 0 || len(item.TitleSuggestions) != 0:
 			item.Status = "needs-review"
 		default:
 			item.Status = "unmatched"
