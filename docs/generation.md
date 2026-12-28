@@ -1,5 +1,21 @@
 # Generate and compare private packages
 
+## Permanent personal collection names
+
+Use one permanent collection identifier per console for the personal library.
+
+| Console | Collection identifier | Player display name | Transfer filename |
+| --- | --- | --- | --- |
+| NES | `nes` | Nintendo Entertainment System | `nes.cirruspack` |
+| SNES | `snes` | Super Nintendo Entertainment System | `snes.cirruspack` |
+| Genesis | `genesis` | Sega Genesis | `genesis.cirruspack` |
+
+These are personal collection conventions. The Player owns the display labels and the package stores the collection identifier. The SNES and Genesis entries reserve names for future collections.
+
+Start each permanent collection at revision 1. For each later publication, keep its collection identifier, console and retained entity IDs, increment the revision, and validate the update against its immediate predecessor. Keep revisioned archives in the private workspace and stage the current transfer under the filename above. See the [v2 generation workflow](b6c-handoff.md#generate-and-check).
+
+The NES pilot replacement is a one-time change of collection identity. Keep the pilot package as a private rollback copy until the new collection has been accepted on the iPhone. Collection-scoped listening state starts fresh when the pilot is removed and the permanent collection is imported.
+
 ## Build a NES-US catalog revision
 
 Use the [curation workflow](curation.md) to sync source files and provider evidence. Inspect the report, resolve ambiguous items you intend to include, and set the rip's attribution, rights and source region with `catalog credit`. Supply per-track titles with `catalog label` where known. Use a stable collection ID and choose the revision explicitly.
