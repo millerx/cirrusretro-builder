@@ -35,3 +35,7 @@
 ## Completion expectations
 - Each PR includes scope, recorded commit SHA, test results, two independent review receipts, known limitations and acceptance evidence and any necessary human acceptance procedure.
 - For B1, acceptance means a documented package specification, deterministic synthetic reference package(s), successful validation and corrupted-input rejection, and passing Go / cross-platform CI. No real soundtrack imports required.
+
+## Physical iPhone ownership boundary
+- Only the owner may operate the physical iPhone. Do not launch or use iPhone Mirroring, remote-control the device, automate its UI, or interact with it on the owner's behalf, even if local permissions allow it.
+- Local Mac automation, simulator testing, protected TestFlight delivery and preparation of private packages for transfer remain authorized within existing policies. Provide concise instructions for any necessary physical device actions and await owner-reported acceptance.
