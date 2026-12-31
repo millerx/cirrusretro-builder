@@ -76,4 +76,19 @@ The default resource root is `resources/artwork`. The console selects `consoles/
 - `--overrides FILE` accepts the same first two columns and a filename, or an empty third column to suppress a match. Preserve this file across builds. Unknown IDs, duplicate overrides, unsafe references and invalid rows fail the build. Each input is bounded to 1 MiB, each CSV to 8,192 rows and each field to 1,024 UTF-8 bytes.
 - Identical choices coalesce. A title pointing to multiple IDs is reported as an ambiguous key and contributes no choice. Conflicting filenames for a game leave that game ambiguous unless overridden. The JSON report lists matched and total counts, blanks, unknown and ambiguous keys, unmatched game IDs and unresolved conflicting IDs. All games retain their music. Coverage counts references only. It makes no claim about remote availability.
 
-Only the synthetic mapping is public. The private NES source uses the offline-only prefix. No box-art bytes are requested or bundled. [Player handoff](artwork-player.md)
+### Libretro on-demand references
+
+Use the [saved per-console index](artwork-providers.md#measure-coverage-locally) and the same content-addressed No-Intro snapshot as match-boxart. Supply the actual retrieval date. The following example uses the December 31 index.
+
+```sh
+umask 077
+cirrus build-v3 --libretro-index "$private_dir/nes.html" --as-of 2026-12-31 \
+  --no-intro "$snapshot" --overrides "$private_dir/overrides.csv" \
+  "$old" "$new" > "$private_dir/build-report.json"
+cirrus validate-update "$old" "$new"
+cirrus compare "$old" "$new"
+```
+
+Omit --overrides if unnecessary. For SNES and Genesis use the correct console index and omit --no-intro. The index replaces all prior game references, including historical offline mappings. It cannot be combined with --mapping. Builder recomputes the matching against the predecessor and saved inputs. It never imports locations from a report or probes the service. A matching row yields the raw indexed filename on the stable game record. Unknown, ambiguous, unsupported and review-only entries omit the cover. No matches means no box_art object.
+
+The optional --aliases and --overrides files use the triples above. Nonempty overrides must be exact raw filenames present in the selected index and valid for the Libretro profile. Quote CSV fields containing commas. Overrides represent deliberate curation and can differ from the automatic coverage report. Inspect overridden_game_ids, review_game_ids, ambiguous_game_ids and unmatched_game_ids privately. Only the synthetic examples are public. [Player handoff](artwork-player.md)

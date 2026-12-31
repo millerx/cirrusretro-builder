@@ -9,6 +9,8 @@ import (
 	"image/jpeg"
 	"image/png"
 	"regexp"
+	"strings"
+	"time"
 )
 
 const (
@@ -35,22 +37,85 @@ type Credit struct {
 	LicenseURL *string `json:"license_url,omitempty"`
 	Changes    string  `json:"changes"`
 }
+type ArtworkIndex struct {
+	AsOf   string `json:"as_of"`
+	SHA256 string `json:"sha256"`
+}
 type BoxArt struct {
-	Access   string `json:"access"`
-	BaseURL  string `json:"base_url"`
-	Provider string `json:"provider"`
-	Rights   string `json:"rights"`
+	Index    *ArtworkIndex `json:"index,omitempty"`
+	Access   string        `json:"access"`
+	BaseURL  string        `json:"base_url"`
+	Provider string        `json:"provider"`
+	Rights   string        `json:"rights"`
 }
 
 var coverName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,119}\.(jpg|png)$`)
 
-// ResolveCover accepts one already URL-safe path segment. Do not decode,
-// normalize or pass an untrusted relative URI through a URL resolver.
+const LibretroProvider = "Libretro Thumbnails"
+
+// LibretroBase is a closed per-console allowlist. The host and directory
+// are never inferred from an archive, an index entry or a URL parser.
+func LibretroBase(console string) string {
+	const prefix = "https://thumbnails.libretro.com/"
+	const suffix = "/Named_Boxarts/"
+	switch console {
+	case "nes":
+		return prefix + "Nintendo%20-%20Nintendo%20Entertainment%20System" + suffix
+	case "snes":
+		return prefix + "Nintendo%20-%20Super%20Nintendo%20Entertainment%20System" + suffix
+	case "genesis":
+		return prefix + "Sega%20-%20Mega%20Drive%20-%20Genesis" + suffix
+	}
+	return ""
+}
+
+var libretroName = regexp.MustCompile(`^[A-Za-z0-9'!(][A-Za-z0-9 _.,!'+()$~-]{0,250}\.png$`)
+var artworkDigest = regexp.MustCompile(`^[a-f0-9]{64}$`)
+
+// ResolveCover returns a canonical URL string, never permission to fetch.
+// Legacy references retain their grammar. Libretro uses a raw filename,
+// encoded exactly once as an RFC 3986 segment (never as a form field).
 func ResolveCover(console, base, name string) (string, error) {
-	if !(base == StudyBase || (console == "nes" && base == NESBase)) || !coverName.MatchString(name) {
+	if (base == StudyBase || console == "nes" && base == NESBase) && coverName.MatchString(name) {
+		return base + name, nil
+	}
+	if base == "" || base != LibretroBase(console) || !libretroName.MatchString(name) {
 		return "", fmt.Errorf("invalid artwork origin or relative filename")
 	}
-	return base + name, nil
+	const hex = "0123456789ABCDEF"
+	var u strings.Builder
+	u.WriteString(base)
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-._~", c) >= 0 {
+			u.WriteByte(c)
+		} else {
+			u.WriteByte('%')
+			u.WriteByte(hex[c>>4])
+			u.WriteByte(hex[c&15])
+		}
+	}
+	return u.String(), nil
+}
+
+func (a *BoxArt) validateSource(console string) error {
+	switch a.BaseURL {
+	case NESBase:
+		if console == "nes" && a.Access == "offline-only" && a.Index == nil {
+			return nil
+		}
+	case StudyBase:
+		if a.Access == "test-only" && a.Index == nil {
+			return nil
+		}
+	case LibretroBase(console):
+		if a.BaseURL != "" && a.Provider == LibretroProvider && a.Access == "on-demand" && a.Index != nil && artworkDigest.MatchString(a.Index.SHA256) {
+			if _, err := time.Parse(time.DateOnly, a.Index.AsOf); err == nil {
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("invalid artwork provider, access policy or index provenance")
 }
 
 func (m *Manifest) validateArtwork(read func(string) ([]byte, error)) error {
@@ -71,8 +136,8 @@ func (m *Manifest) validateArtwork(read func(string) ([]byte, error)) error {
 		return fmt.Errorf("unused or incomplete box art source")
 	}
 	if a := m.BoxArt; a != nil {
-		if (a.BaseURL == NESBase && a.Access != "offline-only") || (a.BaseURL == StudyBase && a.Access != "test-only") {
-			return fmt.Errorf("invalid artwork access policy")
+		if err := a.validateSource(m.Console); err != nil {
+			return err
 		}
 	}
 	a := m.ConsoleImage

@@ -253,13 +253,17 @@ func matchGame(g pack.Game, keys []string, owners index, byTitle map[string]*poo
 	return result
 }
 
-// MatchBoxart produces a private offline report, never an installable mapping.
+// MatchBoxart produces a private report without retrieving any images.
 func MatchBoxart(packPath, indexPath, date, aliases string, dat *provider.Snapshot) (*Coverage, error) {
-	if _, err := time.Parse(time.DateOnly, date); err != nil {
-		return nil, err
-	}
 	m, err := pack.Read(packPath)
 	if err != nil {
+		return nil, err
+	}
+	return matchIndex(m, indexPath, date, aliases, "", dat)
+}
+
+func matchIndex(m *pack.Manifest, indexPath, date, aliases, overrides string, dat *provider.Snapshot) (*Coverage, error) {
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
 		return nil, err
 	}
 	system := systems[m.Console]
@@ -278,13 +282,14 @@ func MatchBoxart(packPath, indexPath, date, aliases string, dat *provider.Snapsh
 		return nil, err
 	}
 	report := &Coverage{
-		Provider: "Libretro Thumbnails", Rights: "Private filename evidence only. No image access or reuse rights established.",
+		Provider: pack.LibretroProvider, Rights: "Private thumbnail identification only. Artwork belongs to its respective rightsholders. No redistribution.",
 		Console: m.Console, Collection: m.Collection, Revision: m.Revision, Total: len(m.Games), Access: "offline-only",
-		Index: "https://thumbnails.libretro.com/" + url.PathEscape(system) + "/Named_Boxarts/", AsOf: date, Digest: fmt.Sprintf("%x", sha256.Sum256(b)), Entries: len(names)}
+		Index: pack.LibretroBase(m.Console), AsOf: date, Digest: fmt.Sprintf("%x", sha256.Sum256(b)), Entries: len(names)}
 	if dat != nil {
 		if dat.Provider != "no-intro" || dat.Validate() != nil {
 			return nil, fmt.Errorf("expected No-Intro NES snapshot")
 		}
+		report.Rights += " Release metadata from No-Intro."
 		report.DATSource, report.DATTerms = dat.Source, dat.Terms
 		report.DATDate, report.DATDigest = dat.AsOf, dat.SourceSHA
 	}
@@ -311,9 +316,49 @@ func MatchBoxart(packPath, indexPath, date, aliases string, dat *provider.Snapsh
 			return nil, err
 		}
 	}
+	manual := map[string]string{}
+	if overrides != "" {
+		b, err := local(overrides)
+		if err != nil {
+			return nil, err
+		}
+		if err = rows(b, 3, func(r []string) error {
+			id, name := r[1], r[2]
+			if _, ok := keys[id]; !ok || r[0] != m.Collection {
+				return fmt.Errorf("stale collection or game ID")
+			}
+			if _, seen := manual[id]; seen {
+				return fmt.Errorf("duplicate override")
+			}
+			if name != "" {
+				if !names[name] {
+					return fmt.Errorf("cover override absent from index")
+				}
+				if _, err := pack.ResolveCover(m.Console, report.Index, name); err != nil {
+					return err
+				}
+			}
+			manual[id] = name
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
 	byTitle := evidence(dat, names)
 	for _, g := range m.Games {
 		row := matchGame(g, keys[g.ID], owners, byTitle, names)
+		if name, ok := manual[g.ID]; ok {
+			row = Match{GameID: g.ID, Title: g.Title, Status: "unmatched", Basis: "curated omission"}
+			if name != "" {
+				_, region, _ := provider.NoIntroName(strings.TrimSuffix(name, ".png"))
+				row.Status, row.Basis, row.Region, row.Filename = "matched", "curated filename", region, name
+			}
+		}
+		if row.Status == "matched" {
+			if _, err := pack.ResolveCover(m.Console, report.Index, row.Filename); err != nil {
+				row = Match{GameID: g.ID, Title: g.Title, Status: "review", Basis: "unsupported box art filename"}
+			}
+		}
 		switch row.Status {
 		case "matched":
 			report.Matched++
@@ -327,4 +372,33 @@ func MatchBoxart(packPath, indexPath, date, aliases string, dat *provider.Snapsh
 		report.Games = append(report.Games, row)
 	}
 	return report, nil
+}
+
+// applyIndex recomputes choices from the authenticated predecessor. A saved
+// report never becomes trusted input, and unmapped games drop old providers.
+func applyIndex(m *pack.Manifest, o Options, report *Report) error {
+	c, err := matchIndex(m, o.LibretroIndex, o.AsOf, o.Aliases, o.Overrides, o.NoIntro)
+	if err != nil {
+		return err
+	}
+	m.BoxArt = nil
+	if c.Matched > 0 {
+		m.BoxArt = &pack.BoxArt{Provider: c.Provider, BaseURL: c.Index, Access: "on-demand", Rights: c.Rights, Index: &pack.ArtworkIndex{SHA256: c.Digest, AsOf: c.AsOf}}
+	}
+	for i, row := range c.Games {
+		game := &m.Games[i]
+		if row.Basis == "curated filename" || row.Basis == "curated omission" {
+			report.Overridden = append(report.Overridden, row.GameID)
+		}
+		game.Cover = nil
+		switch row.Status {
+		case "matched":
+			game.Cover = &row.Filename
+		case "ambiguous":
+			report.Ambiguous = append(report.Ambiguous, row.GameID)
+		case "review":
+			report.Review = append(report.Review, row.GameID)
+		}
+	}
+	return nil
 }

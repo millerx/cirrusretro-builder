@@ -3,6 +3,7 @@ package artwork
 import (
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -159,5 +160,49 @@ func TestIndexOnlySubstitutionOwnership(t *testing.T) {
 				t.Fatal(console, row)
 			}
 		}
+	}
+}
+
+func TestBuildLibretroRevision(t *testing.T) {
+	const old = "../../examples/nes-v3.cirruspack"
+	const name = "Imaginary Game's Study! + Mix (USA, Europe)"
+	o := Options{Resources: "../../resources/artwork", LibretroIndex: "../../examples/synthetic-boxarts.html", AsOf: "2026-12-31", NoIntro: testDAT(name)}
+	o.Aliases = input(t, "multi-nsf,game-study,Imaginary Game's Study! + Mix\n")
+	out := filepath.Join(t.TempDir(), "libretro")
+	r, err := Build(old, out, o)
+	if err != nil || r.Matched != 1 {
+		t.Fatal(err, r)
+	}
+	m, err := pack.Read(out)
+	if err != nil || m.Revision != 4 || m.BoxArt.Access != "on-demand" || *m.Games[0].Cover != name+".png" {
+		t.Fatal(err, m)
+	}
+	if _, err = Build(old, out, o); err == nil {
+		t.Fatal("overwrote existing output")
+	}
+	o.Overrides = input(t, "multi-nsf,game-study,\n")
+	if _, err = Build(out, out+"-omitted", o); err != nil {
+		t.Fatal(err)
+	}
+	m, err = pack.Read(out + "-omitted")
+	if err != nil || m.BoxArt != nil || m.Games[0].Cover != nil {
+		t.Fatal("stale provider", err)
+	}
+	o.Overrides = input(t, "multi-nsf,game-study,missing.png")
+	if _, err = Build(old, out+"-bad", o); err == nil {
+		t.Fatal("non-indexed override")
+	}
+	o.Overrides = input(t, "multi-nsf,game-study,\""+name+".png\"")
+	o.Aliases = ""
+	if r, err = Build(old, out+"-manual", o); err != nil || r.Matched != 1 || len(r.Overridden) != 1 {
+		t.Fatal(err, r)
+	}
+	o.Mapping = input(t, pack.StudyBase+"\n")
+	if _, err = Build(old, out+"-both", o); err == nil {
+		t.Fatal("accepted mixed providers")
+	}
+	o = Options{Resources: o.Resources, Mapping: input(t, pack.LibretroBase("nes")+"\nImaginary game,unsafe.png\n")}
+	if _, err = Build(old, out+"-csv", o); err == nil {
+		t.Fatal("accepted unindexed CSV")
 	}
 }

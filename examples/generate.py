@@ -134,6 +134,26 @@ def generate_v3():
     game = manifest["games"][0]
     game["cover"] = "study.png"
     write_archive("nes-v3", manifest, payloads)
+    # Use original synthetic metadata, never query a real provider for fixtures.
+    from copy import deepcopy
+    from urllib.parse import quote
+    live = deepcopy(manifest)
+    live["revision"] = 4
+    name = "Imaginary Game's Study! + Mix (USA, Europe).png"
+    system = "Nintendo - Nintendo Entertainment System"
+    heading = f"Index of /{system}/Named_Boxarts/"
+    index = (f"<html>\n<head><title>{heading}</title></head>\n<body>\n"
+             f'<h1>{heading}</h1><hr><pre><a href="../">../</a>\n'
+             f'<a href="{quote(name)}">{name}</a>\n</pre><hr></body>\n</html>\n').encode()
+    Path(__file__).with_name("synthetic-boxarts.html").write_bytes(index)
+    live["box_art"] = dict(base_url=f"https://thumbnails.libretro.com/{quote(system)}/Named_Boxarts/",
+                           provider="Libretro Thumbnails", rights="CC0-1.0 synthetic example. Use mock transport only.",
+                           access="on-demand", index=dict(as_of="2026-12-31", sha256=hashlib.sha256(index).hexdigest()))
+    live["games"][0]["cover"] = name
+    write_archive("libretro-v3", live, payloads)
+    live["games"][0]["cover"] = "mix%252Fsecret.png"
+    write_archive("invalid-escape-v3", live, payloads)
+
     game["cover"] = "%2e%2e%2fescape.png"
     write_archive("invalid-url-v3", manifest, payloads)
     game["cover"] = "study.png"
