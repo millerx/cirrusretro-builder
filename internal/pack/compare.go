@@ -10,23 +10,26 @@ import (
 // Entity records only the entity's own attributes. Child changes are listed
 // independently, and position preserves meaningful catalog display order.
 type Entity struct {
-	OriginalLicense *string `json:"original_license,omitempty"`
-	ReleaseType     *string `json:"release_type,omitempty"`
-	Attribution     *string `json:"attribution,omitempty"`
-	Composer        *string `json:"composer,omitempty"`
-	DurationMS      *int32  `json:"duration_ms,omitempty"`
-	FadeMS          *int32  `json:"fade_ms,omitempty"`
-	SoundEffect     *bool   `json:"sound_effect,omitempty"`
-	Kind            string  `json:"kind"`
-	Title           string  `json:"title,omitempty"`
-	Region          string  `json:"region,omitempty"`
-	Parent          string  `json:"parent,omitempty"`
-	Position        int     `json:"position,omitempty"`
-	File            string  `json:"file,omitempty"`
-	Index           int     `json:"index,omitempty"`
-	SHA             string  `json:"sha256,omitempty"`
-	Source          string  `json:"source,omitempty"`
-	Rights          string  `json:"rights,omitempty"`
+	ConsoleImage    *ConsoleImage `json:"console_image,omitempty"`
+	BoxArt          *BoxArt       `json:"box_art,omitempty"`
+	Cover           *string       `json:"cover,omitempty"`
+	OriginalLicense *string       `json:"original_license,omitempty"`
+	ReleaseType     *string       `json:"release_type,omitempty"`
+	Attribution     *string       `json:"attribution,omitempty"`
+	Composer        *string       `json:"composer,omitempty"`
+	DurationMS      *int32        `json:"duration_ms,omitempty"`
+	FadeMS          *int32        `json:"fade_ms,omitempty"`
+	SoundEffect     *bool         `json:"sound_effect,omitempty"`
+	Kind            string        `json:"kind"`
+	Title           string        `json:"title,omitempty"`
+	Region          string        `json:"region,omitempty"`
+	Parent          string        `json:"parent,omitempty"`
+	Position        int           `json:"position,omitempty"`
+	File            string        `json:"file,omitempty"`
+	Index           int           `json:"index,omitempty"`
+	SHA             string        `json:"sha256,omitempty"`
+	Source          string        `json:"source,omitempty"`
+	Rights          string        `json:"rights,omitempty"`
 }
 type Change struct {
 	ID     string  `json:"id"`
@@ -48,8 +51,11 @@ type Comparison struct {
 
 func entities(m *Manifest) map[string]Entity {
 	result := map[string]Entity{}
+	if m.ConsoleImage != nil || m.BoxArt != nil {
+		result["artwork/"] = Entity{Kind: "artwork", ConsoleImage: m.ConsoleImage, BoxArt: m.BoxArt}
+	}
 	for i, g := range m.Games {
-		result[g.ID] = Entity{Kind: "game", Title: g.Title, Region: g.ReleaseRegion, OriginalLicense: g.OriginalLicense, ReleaseType: g.ReleaseType, Position: i + 1}
+		result[g.ID] = Entity{Kind: "game", Cover: g.Cover, Title: g.Title, Region: g.ReleaseRegion, OriginalLicense: g.OriginalLicense, ReleaseType: g.ReleaseType, Position: i + 1}
 		for j, s := range g.Soundtracks {
 			result[s.ID] = Entity{Kind: "soundtrack", Attribution: s.Attribution, Title: s.Title, Parent: g.ID, Position: j + 1}
 			for k, t := range s.Tracks {
@@ -78,7 +84,7 @@ func Compare(oldPath, newPath string) (*Comparison, error) {
 	}
 	result := Comparison{OldConsole: old.Console, NewConsole: next.Console, OldSchema: old.SchemaVersion, NewSchema: next.SchemaVersion, Collection: old.Collection, OldRevision: old.Revision, NewRevision: next.Revision, Changes: []Change{}}
 	a, b := entities(old), entities(next)
-	if next.SchemaVersion == 2 {
+	if next.SchemaVersion >= 2 {
 		result.identityErr = compareBindings(old, next, a, b)
 	}
 	for id, before := range a {
@@ -120,7 +126,7 @@ func (c Comparison) ValidateUpdate() error {
 // Check both directions. Keeping an ID must keep its native selection, and
 // keeping the same selection must keep its ID, including across migration.
 func compareBindings(old, next *Manifest, before, after map[string]Entity) error {
-	if old.SchemaVersion == 2 && old.Console != next.Console {
+	if old.SchemaVersion >= 2 && old.Console != next.Console {
 		return fmt.Errorf("collection console changed")
 	}
 	if old.SchemaVersion == 1 {

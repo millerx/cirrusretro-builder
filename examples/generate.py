@@ -101,6 +101,47 @@ def generate_v2():
     rec["sha256"] = hashlib.sha256(payloads["music/base.nsfe"]).hexdigest()
     write_archive("invalid-required-v2", manifest, payloads)
 
+
+def generate_v3():
+    # Draw an original 8x8 checkerboard and use a single stored DEFLATE block
+    # so PNG bytes do not depend on the host compressor's heuristics.
+    import zlib
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+    def checker(width):
+        colors = [bytes((22, 36, 72)), bytes((255, 187, 49))]
+        raw = b"".join(b"\0" + b"".join(colors[(x+y) % 2] for x in range(8)) for y in range(8))
+        block = b"\x78\x01\x01" + struct.pack("<HH", len(raw), len(raw) ^ 65535) + raw
+        block += struct.pack(">I", zlib.adler32(raw))
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, 8, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", block) + chunk(b"IEND", b""))
+
+    with ZipFile(Path(__file__).with_name("nes-v2.cirruspack")) as old:
+        manifest = json.loads(old.read("manifest.json"))
+        payloads = {f["path"]: old.read(f["path"]) for f in manifest["files"]}
+    manifest.update(schema_version=3, revision=3)
+    write_archive("plain-v3", manifest, payloads)
+    path = "artwork/console.png"
+    payloads[path] = checker(8)
+    credit = dict(title="Checkerboard", author="Cirrus Retro Builder", source="examples/generate.py",
+                  license="CC0-1.0", changes="None")
+    manifest["console_image"] = dict(path=path, media_type="image/png", credit=credit,
+                                     sha256=hashlib.sha256(payloads[path]).hexdigest())
+    manifest["box_art"] = dict(base_url="https://art.example.invalid/covers/",
+                               access="test-only", provider="Builder synthetic study", rights="CC0-1.0")
+    game = manifest["games"][0]
+    game["cover"] = "study.png"
+    write_archive("nes-v3", manifest, payloads)
+    game["cover"] = "%2e%2e%2fescape.png"
+    write_archive("invalid-url-v3", manifest, payloads)
+    game["cover"] = "study.png"
+    payloads[path] = checker(6001)
+    manifest["console_image"]["sha256"] = hashlib.sha256(payloads[path]).hexdigest()
+    write_archive("invalid-dimensions-v3", manifest, payloads)
+
+
 if __name__ == "__main__":
     generate("multi-nsf", {"music/study.nsf": nsf()},
              [("music/study.nsf", 1), ("music/study.nsf", 2)])
@@ -108,3 +149,4 @@ if __name__ == "__main__":
              [("music/a.vgm", 1), ("music/b.vgm", 1)])
 
     generate_v2()
+    generate_v3()

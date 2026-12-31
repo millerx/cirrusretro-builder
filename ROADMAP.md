@@ -45,15 +45,20 @@ B1 merged via PR #1; owner confirmed completion.
 - Software scope covers opt-in acquisition, a broader No-Intro evidence import and private curation of inspected NSF and NSFe candidates.
 - A rights-cleared technical pilot and a separate personal-use commercial pilot exercised real NSF and NSFe sources. The commercial pilot used the official NES DAT and independent retail evidence, and exercised v1 generation for eligible NSF. See the [pilot results and v2 recommendations](docs/b6b-pilot.md).
 
-### B6C — Cirruspack v2 contract and generation (0.5.3)
+### B6C — Cirruspack v2 contract and generation (0.5.3, complete)
 
 - Implements an independently validated single-console classic ZIP, native NSF/NSFe, stable native identity, authored playlists, timing precedence and checked v1 migration. V1 import compatibility remains a separate supported contract.
 - The private engineering candidate includes all 716 supplied music files and 20,834 native subsongs. Release matching, territory and original game licensing enrich the collection. Unresolved games and alternate soundtracks remain accessible.
 - Acceptance evidence, measured resource limits and Player regression requirements are in the [B6C handoff](docs/b6c-handoff.md).
 
-### B6D — Personal NES library acceptance (planned)
+### B6D — Personal NES library acceptance (complete)
 
-- After separate Player v2 implementation, verify offline import, upgrade, favorites, queue ordering, timing, seeking and known decoder limitations on the owner's iPhone. Confirm physical acceptance with the owner.
+- [Player 0.5.6 acceptance](https://github.com/millerx/cirrusretro-ios/blob/475cb53a76f1eb594962c5d53fd43fe37f301565/docs/cirruspack-v2.md) records owner acceptance and installation of the permanent NES collection.
+
+### Artwork and Cirruspack v3 (0.6.1)
+
+- Preserve v2 music, identities and migration checks. Add verified console photos and structured credits, deterministic offline mapping to stable games, optional restricted references, synthetic fixtures and private revision candidates.
+- [Specification](docs/cirruspack-v3.md) · [Generation](docs/generation.md) · [Player handoff](docs/artwork-player.md). Player implementation and owner device checks are separate. Real game references stay offline-only.
 
 ### B7 — SNES and Genesis expansion (0.7.0; proposed)
 - Adapt source formats, content organization and catalog enrichment; retain the same stable package contract where practical.

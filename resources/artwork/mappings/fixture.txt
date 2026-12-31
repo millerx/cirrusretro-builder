@@ -1,0 +1,2 @@
+https://art.example.invalid/covers/
+music/study.nsf,study.png

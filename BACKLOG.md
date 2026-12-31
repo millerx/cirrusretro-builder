@@ -4,7 +4,7 @@ This is a decision and risk inventory, not authority to implement all items. Rec
 
 | Area | Question / planned action |
 | --- | --- |
-| Package specification | V2 implements a single classic stored ZIP per console with explicit, measured capacity limits. Profile near-limit transactional imports on iPhone before B6D. [B6C measurements](docs/b6c-handoff.md) |
+| Package specification | V2 implements a single classic stored ZIP per console with explicit, measured capacity limits. Profile near-limit v3 transactional imports with bounded console image decoding. [B6C measurements](docs/b6c-handoff.md) |
 | Playback durations | V2 preserves native body/fade, authored defaults and zero, and permits package timing only for missing NES components. Test seeks and one-hour ceiling in the Player. |
 | US release eligibility | Research reliable regional game catalogs, alternative US titles, multi-region releases and how identical Japanese/US music is matched. Apply commercial eligibility to the optional US commercial view. Review prototypes and unlicensed releases separately for that view. |
 | Metadata terms | B3 documents six sources in [the assessment](docs/providers.md). Recheck terms before new adapters, live access or export of third-party records. Evaluate soundtrack-edition reconciliation separately. |
@@ -16,5 +16,6 @@ This is a decision and risk inventory, not authority to implement all items. Rec
 | Identity and revisions | B4 persists identity through rename, exact deduplication and explicitly confirmed same-layout replacements. Different subsong layouts require distinct items. Player update/removal semantics remain separate. |
 | ZIP safety | Reject traversal, absolute paths, symlinks, duplicate normalized names, excessive expansion ratios/count/sizes and bad checksums; define deterministic archive creation rules. |
 | Builder portability | CI builds Linux, macOS and Windows targets. B5 tests reproducible output. Cache and pack publication require local hard-link support. Native macOS/Windows runtime acceptance remains future work. |
-| Player integration | Implement v2 import in the separate Player milestone. Validate transactional migration, queues, access to omitted native tracks, memory and disk budgets, and device acceptance before B6D. |
+| Player integration | Player v2 acceptance completed. Implement [v3 import and artwork](docs/artwork-player.md) separately and verify in-place upgrades on device. |
+| Game artwork | Keep Zophar references offline-only. Any live origin needs separate rights, terms, security review and contract support. No bulk retrieval. |
 | Later features | Favoriting, shuffle, repeat, console artwork, visualizations and broader formats are not part of B1. |

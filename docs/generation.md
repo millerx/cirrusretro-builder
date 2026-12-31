@@ -54,3 +54,26 @@ Compare authenticates both archives in the same collection namespace. Its ordere
 During a pairwise check the validator reuses a native track count only for the same format and verified SHA-256 within that invocation. Both ZIP envelopes, every payload CRC and hash, and both complete track mappings are checked. A two-revision comparison cannot determine semantic identity for a repurposed ID of the same kind or detect reuse across missing history. Curators retain retired IDs and prior revisions for that purpose.
 
 The existing v1 limits include 255 payloads, 8 MiB per payload, 1 MiB for the manifest and 32 MiB for the entire archive. Large collections need separate, deliberately maintained collection namespaces. The Builder does not split or silently truncate an oversized pack.
+
+## Build an artwork revision with Builder 0.6.1
+
+Use a validated v2 or v3 predecessor as a read-only snapshot of the curated identities, titles and exact music. Verify that the mapping belongs to that collection and snapshot. This path needs no catalog writes, staging directory, network or extraction. It increments the revision by one, checks the whole update and publishes to a fresh destination. Keep the original and a separate rollback copy. For an initial authored v3 package, including one without artwork, use `cirrus pack MANIFEST DIR OUTPUT` with the [v3 contract](cirruspack-v3.md). For new personal NES music use the existing catalog workflow to prepare the music snapshot before applying artwork.
+
+```sh
+cirrus build-v3 --resources resources/artwork \
+  --mapping resources/artwork/mappings/fixture.txt \
+  examples/nes-v2.cirruspack "$private_dir/study.cirruspack" > "$private_dir/report.json"
+cirrus validate "$private_dir/study.cirruspack"
+cirrus inspect "$private_dir/study.cirruspack"
+cirrus compare examples/nes-v2.cirruspack "$private_dir/study.cirruspack"
+cirrus validate-update examples/nes-v2.cirruspack "$private_dir/study.cirruspack"
+```
+
+The default resource root is `resources/artwork`. The console selects `consoles/<console>/image.json` and its relative image path. This command expects a console resource. To add just the photo, omit the mapping. Existing v3 game references are then preserved. A supplied mapping replaces previous references in full. Use personal files only in an owner-private location, such as the ignored `resources/artwork/local/`. Do not publish mappings, personal reports or generated packages. Follow the [rights review](../resources/artwork/ATTRIBUTION.md).
+
+- `--mapping FILE` takes a literal allowed HTTPS prefix on line one and headerless CSV pairs of music path or title and filename thereafter. A blank filename provides no evidence. A key starting with `music/` must exactly match an inventoried member. Resolve via the existing track → soundtrack → game relationship. Other keys match exact game titles and supplied aliases first, then lowercase, folded whitespace and trailing “, The”, “, An” or “, A” moved to the front. Preserve punctuation and edition qualifiers. Never infer a release from a cover name or row number.
+- `--aliases FILE` accepts headerless CSV triples of collection ID, stable game ID and curator-confirmed regional title. Use existing confirmed alternate titles here. Provider suggestions and unconfirmed soundtrack labels do not establish equivalence.
+- `--overrides FILE` accepts the same first two columns and a filename, or an empty third column to suppress a match. Preserve this file across builds. Unknown IDs, duplicate overrides, unsafe references and invalid rows fail the build. Each input is bounded to 1 MiB, each CSV to 8,192 rows and each field to 1,024 UTF-8 bytes.
+- Identical choices coalesce. A title pointing to multiple IDs is reported as an ambiguous key and contributes no choice. Conflicting filenames for a game leave that game ambiguous unless overridden. The JSON report lists matched and total counts, blanks, unknown and ambiguous keys, unmatched game IDs and unresolved conflicting IDs. All games retain their music. Coverage counts references only. It makes no claim about remote availability.
+
+Only the synthetic mapping is public. The private NES source uses the offline-only prefix. No box-art bytes are requested or bundled. [Player handoff](artwork-player.md)

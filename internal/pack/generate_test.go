@@ -32,6 +32,9 @@ func unpackFixture(t *testing.T, name string) (string, *Manifest) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err = os.MkdirAll(filepath.Dir(filepath.Join(dir, f.Name)), 0700); err != nil {
+			t.Fatal(err)
+		}
 		if err = os.WriteFile(filepath.Join(dir, f.Name), b, 0600); err != nil {
 			t.Fatal(err)
 		}
