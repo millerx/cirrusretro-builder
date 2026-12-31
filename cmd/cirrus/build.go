@@ -7,15 +7,34 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/millerx/cirrusretro-builder/internal/artwork"
 	"github.com/millerx/cirrusretro-builder/internal/catalog"
 	"github.com/millerx/cirrusretro-builder/internal/collection"
 	"github.com/millerx/cirrusretro-builder/internal/pack"
 )
 
-const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
+const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | build-v3 [--resources DIR] [--mapping FILE [--aliases FILE] [--overrides FILE]] OLD NEW | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
 
 func buildCommand(args []string) error {
 	switch args[0] {
+	case "build-v3":
+		opts := flag.NewFlagSet("build-v3", flag.ContinueOnError)
+		var o artwork.Options
+		opts.StringVar(&o.Resources, "resources", "resources/artwork", "artwork resource root")
+		opts.StringVar(&o.Mapping, "mapping", "", "local mapping with HTTPS prefix")
+		opts.StringVar(&o.Aliases, "aliases", "", "regional alias CSV")
+		opts.StringVar(&o.Overrides, "overrides", "", "curated cover CSV")
+		if err := opts.Parse(args[1:]); err != nil {
+			return err
+		}
+		if opts.NArg() != 2 {
+			return flag.ErrHelp
+		}
+		r, err := artwork.Build(opts.Arg(0), opts.Arg(1), o)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(r)
 	case "build-v2":
 		opts := flag.NewFlagSet("build-v2", flag.ContinueOnError)
 		source := opts.String("source", "", "default source credit for uncredited items")

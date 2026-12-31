@@ -41,3 +41,6 @@ go.work.sum
 
 # Personal output packs (public reference fixtures are already tracked)
 *.cirruspack
+
+# Private artwork maps, overrides and provider evidence
+/resources/artwork/local/

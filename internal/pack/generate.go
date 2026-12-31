@@ -59,6 +59,31 @@ func Generate(m Manifest, dir, out string, sources map[string]string) error {
 
 // GenerateRevision checks the optional predecessor before atomically publishing.
 func GenerateRevision(m Manifest, dir, out string, sources map[string]string, previous string) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return generate(m, root.FS(), root.FS(), out, sources, previous)
+}
+
+// FromArchive copies authenticated music from a predecessor without extraction.
+// The artwork resource directory supplies only the inventoried console image.
+func FromArchive(m Manifest, previous, dir, out string) error {
+	f, musicTree, err := openArchive(previous)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return generate(m, musicTree, root.FS(), out, nil, previous)
+}
+
+func generate(m Manifest, tree, art fs.FS, out string, sources map[string]string, previous string) error {
 	limits := envelope(m.SchemaVersion)
 	if len(m.Files) == 0 || len(m.Files) > limits.files {
 		return fmt.Errorf("file count outside schema limits")
@@ -67,7 +92,7 @@ func GenerateRevision(m Manifest, dir, out string, sources map[string]string, pr
 	slices.SortFunc(m.Files, func(a, b File) int { return strings.Compare(a.Path, b.Path) })
 	var manifest []byte
 	var err error
-	if m.SchemaVersion == 2 {
+	if m.SchemaVersion >= 2 {
 		manifest, err = json.Marshal(m)
 	} else {
 		manifest, err = json.MarshalIndent(m, "", "  ")
@@ -79,11 +104,6 @@ func GenerateRevision(m Manifest, dir, out string, sources map[string]string, pr
 	if len(manifest) > limits.manifest {
 		return fmt.Errorf("manifest exceeds schema limit")
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
 	tmp, err := os.CreateTemp(filepath.Dir(out), ".cirrus-pack-*")
 	if err != nil {
 		return err
@@ -95,6 +115,19 @@ func GenerateRevision(m Manifest, dir, out string, sources map[string]string, pr
 		return err
 	}
 	total := len(manifest)
+	if a := m.ConsoleImage; a != nil {
+		if m.SchemaVersion != 3 || (a.Path != pngPath && a.Path != jpegPath) {
+			return fmt.Errorf("invalid console resource")
+		}
+		b, err := readRegular(art, a.Path, maxImage)
+		if err != nil {
+			return err
+		}
+		if err = writeMember(z, a.Path, b); err != nil {
+			return err
+		}
+		total += len(b)
+	}
 	for i, file := range m.Files {
 		if !limits.names.MatchString(file.Path) || (i > 0 && file.Path == m.Files[i-1].Path) {
 			return fmt.Errorf("invalid or duplicate payload %q", file.Path)
@@ -103,7 +136,7 @@ func GenerateRevision(m Manifest, dir, out string, sources map[string]string, pr
 		if sources != nil {
 			source = sources[file.Path]
 		}
-		b, err := readRegular(root.FS(), source, music.MaxBytes)
+		b, err := readRegular(tree, source, music.MaxBytes)
 		if err != nil {
 			return err
 		}

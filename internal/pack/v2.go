@@ -22,7 +22,7 @@ type archiveLimits struct {
 }
 
 func envelope(version int) archiveLimits {
-	if version == 2 {
+	if version >= 2 {
 		return archiveLimits{v2Archive, v2Manifest, v2Directory, v2Payloads, v2member}
 	}
 	return archiveLimits{MaxArchiveBytes, MaxManifestBytes, 128 << 10, MaxPayloads, member}

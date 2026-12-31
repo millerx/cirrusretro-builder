@@ -2,7 +2,9 @@
 
 Cross-platform **Go** CLI for curating and packaging game music collections for [Cirrus Retro on iPhone](https://github.com/millerx/cirrusretro-ios).
 
-The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music files); the Player independently imports and plays them. Builder 0.5.3 adds single-console personal collections with native NSF and NSFe. See the [v2 contract](docs/cirruspack-v2.md), [schema](schema/manifest-v2.json), and [generation and Player handoff](docs/b6c-handoff.md). The [v1 contract](docs/cirruspack-v1.md) and [JSON Schema](schema/manifest-v1.json) define the interchange format introduced in Builder 0.1.0.
+The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music files); the Player independently imports and plays them. Builder 0.6.1 adds optional offline console photographs, credits and game cover references. See the [v3 contract](docs/cirruspack-v3.md), [JSON Schema](schema/manifest-v3.json), [resource notices](resources/artwork/ATTRIBUTION.md), [generation guide](docs/generation.md#build-an-artwork-revision-with-builder-061) and [Player handoff](docs/artwork-player.md). The current real cover references are offline-only.
+
+Builder 0.5.3 introduced single-console personal collections with native NSF and NSFe. See the [v2 contract](docs/cirruspack-v2.md), [schema](schema/manifest-v2.json), and [generation and Player handoff](docs/b6c-handoff.md). The [v1 contract](docs/cirruspack-v1.md) and [JSON Schema](schema/manifest-v1.json) define the interchange format introduced in Builder 0.1.0.
 
 ## Project steering
 
@@ -14,7 +16,7 @@ The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music
 
 Only synthetic or explicitly redistributable fixture music belongs in this public repository. Keep copyrighted music, ROMs, artwork without distribution rights, personal catalogs and generated private packs outside Git. Use lawfully supplied music or an explicit, rights-cleared acquisition configuration.
 
-## Build and verify 0.5.3
+## Build and verify 0.6.1
 
 From the repository root with Go 1.26 or later:
 
@@ -26,6 +28,8 @@ go build -o cirrus ./cmd/cirrus
 ./cirrus inspect examples/single-vgm.cirruspack
 ./cirrus validate-update examples/multi-nsf.cirruspack examples/nes-v2.cirruspack
 ./cirrus inspect --playlists examples/nes-v2.cirruspack
+./cirrus validate-update examples/nes-v2.cirruspack examples/nes-v3.cirruspack
+./cirrus inspect examples/nes-v3.cirruspack
 ```
 
 Validation exits successfully only after checking the archive, metadata, payloads and track mappings. Inspection prints the validated manifest as JSON. Both commands report failures on stderr and exit with status 1. Invalid command syntax exits with status 2.

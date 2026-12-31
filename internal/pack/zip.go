@@ -25,7 +25,7 @@ func checkDirectory(r io.ReaderAt, size int64) error {
 	length := int64(le.Uint32(end[12:]))
 	offset := int64(le.Uint32(end[16:]))
 	if string(end[:4]) != "PK\x05\x06" || le.Uint32(end[4:]) != 0 || le.Uint16(end[20:]) != 0 ||
-		int(le.Uint16(end[8:])) != count || count == 0 || count > v2Payloads+1 || length > v2Directory || offset+length != size-22 {
+		int(le.Uint16(end[8:])) != count || count == 0 || count > v2Payloads+2 || length > v2Directory || offset+length != size-22 {
 		return fmt.Errorf("invalid or oversized ZIP directory")
 	}
 	dir := make([]byte, length)

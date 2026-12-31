@@ -15,7 +15,7 @@ import (
 func main() {
 	args := os.Args[1:]
 	if len(args) == 1 && args[0] == "version" {
-		fmt.Println("0.5.3")
+		fmt.Println("0.6.1")
 		return
 	}
 	if len(args) > 0 && args[0] == "acquire" {
@@ -34,7 +34,7 @@ func main() {
 	}
 	if len(args) > 0 {
 		switch args[0] {
-		case "build", "build-v2", "pack", "compare", "validate-update":
+		case "build", "build-v2", "build-v3", "pack", "compare", "validate-update":
 			if err := buildCommand(args); err != nil {
 				if err == flag.ErrHelp {
 					fmt.Fprintln(os.Stderr, "usage:", buildUsage)
@@ -95,7 +95,7 @@ func main() {
 		return
 	}
 	if len(args) != 2 || (args[0] != "validate" && args[0] != "inspect") {
-		fmt.Fprintln(os.Stderr, "usage: cirrus version | scan DIRECTORY | inventory DIRECTORY | acquire ... | provider ... | catalog ... | build ... | build-v2 ... | pack ... | {compare|validate-update} OLD NEW | {validate|inspect} PACK")
+		fmt.Fprintln(os.Stderr, "usage: cirrus version | scan DIRECTORY | inventory DIRECTORY | acquire ... | provider ... | catalog ... | build ... | build-v2 ... | build-v3 ... | pack ... | {compare|validate-update} OLD NEW | {validate|inspect} PACK")
 		os.Exit(2)
 	}
 	m, err := pack.Read(args[1])

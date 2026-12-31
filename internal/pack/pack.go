@@ -29,6 +29,8 @@ const (
 )
 
 type Manifest struct {
+	ConsoleImage  *ConsoleImage     `json:"console_image,omitempty"`
+	BoxArt        *BoxArt           `json:"box_art,omitempty"`
 	programs      map[string]string // Verified program signatures for comparing NES retags.
 	SchemaVersion int               `json:"schema_version"`
 	Collection    string            `json:"collection_id"`
@@ -38,6 +40,7 @@ type Manifest struct {
 	Files         []File            `json:"files"`
 }
 type Game struct {
+	Cover           *string      `json:"cover,omitempty"`
 	OriginalLicense *string      `json:"original_license,omitempty"`
 	ReleaseType     *string      `json:"release_type,omitempty"`
 	ID              string       `json:"id"`
@@ -90,8 +93,8 @@ func ListeningOrder(name string) (map[string][]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m.SchemaVersion != 2 {
-		return nil, fmt.Errorf("listening order requires schema v2")
+	if m.SchemaVersion < 2 {
+		return nil, fmt.Errorf("listening order requires schema v2 or v3")
 	}
 	return order, nil
 }
@@ -99,7 +102,7 @@ func readPack(name string, profiles map[string]int) (*Manifest, error) {
 	return readWithOrder(name, profiles, nil)
 }
 func readWithOrder(name string, profiles map[string]int, order map[string][]string) (*Manifest, error) {
-	f, err := os.Open(name)
+	f, z, err := openArchive(name)
 	if err != nil {
 		return nil, err
 	}
@@ -108,25 +111,14 @@ func readWithOrder(name string, profiles map[string]int, order map[string][]stri
 	if err != nil {
 		return nil, err
 	}
-	if !st.Mode().IsRegular() || st.Size() > v2Archive {
-		return nil, fmt.Errorf("expected regular archive up to 256 MiB")
-	}
-	if err := checkDirectory(f, st.Size()); err != nil {
-		return nil, err
-	}
-	z, err := zip.NewReader(f, st.Size())
-	if err != nil {
-		return nil, err
-	}
-	if len(z.File) > v2Payloads+1 {
-		return nil, fmt.Errorf("too many entries")
-	}
 	entries := map[string]*zip.File{}
 	var total uint64
 	for _, e := range z.File {
 		limit := uint64(music.MaxBytes)
 		if e.Name == "manifest.json" {
 			limit = v2Manifest
+		} else if e.Name == pngPath || e.Name == jpegPath {
+			limit = maxImage
 		} else if !v2member.MatchString(e.Name) {
 			return nil, fmt.Errorf("invalid member %q", e.Name)
 		}
@@ -168,11 +160,20 @@ func readWithOrder(name string, profiles map[string]int, order map[string][]stri
 	if _, err := f.ReadAt(end[:], st.Size()-22); err != nil {
 		return nil, err
 	}
-	if st.Size() > int64(limits.archive) || len(entries) > limits.files+1 || binary.LittleEndian.Uint32(end[12:]) > uint32(limits.directory) {
+	extra := 1
+	if m.ConsoleImage != nil {
+		extra++
+	}
+	if st.Size() > int64(limits.archive) || len(entries) > limits.files+extra || binary.LittleEndian.Uint32(end[12:]) > uint32(limits.directory) {
 		return nil, fmt.Errorf("archive exceeds v%d limits", m.SchemaVersion)
 	}
-	if len(m.Files) == 0 || len(m.Files)+1 != len(entries) {
+	if len(m.Files) == 0 || len(m.Files)+extra != len(entries) {
 		return nil, fmt.Errorf("inventory differs from archive")
+	}
+	if m.SchemaVersion == 3 {
+		if err := m.validateArtwork(read); err != nil {
+			return nil, err
+		}
 	}
 	counts := map[string]int{}
 	m.programs = map[string]string{}
@@ -192,7 +193,7 @@ func readWithOrder(name string, profiles map[string]int, order map[string][]stri
 		ext := path.Ext(file.Path)
 		key := fmt.Sprintf("%d/%s%s", m.SchemaVersion, file.SHA256, ext)
 		n := profiles[key]
-		if m.SchemaVersion == 2 && (ext == ".nsf" || ext == ".nsfe") {
+		if m.SchemaVersion >= 2 && (ext == ".nsf" || ext == ".nsfe") {
 			info, err := inventory.PlayerNES(b)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", file.Path, err)
@@ -224,7 +225,7 @@ func readWithOrder(name string, profiles map[string]int, order map[string][]stri
 				m.programs[file.Path] = info.ProgramProfileSHA256
 			}
 		}
-		if m.SchemaVersion == 2 {
+		if m.SchemaVersion >= 2 {
 			trackCount += n
 			if trackCount > v2Tracks {
 				return nil, fmt.Errorf("too many native tracks")
@@ -232,7 +233,7 @@ func readWithOrder(name string, profiles map[string]int, order map[string][]stri
 		}
 		counts[file.Path] = n
 	}
-	if m.SchemaVersion == 2 {
+	if m.SchemaVersion >= 2 {
 		if err := m.validateV2(counts, native); err != nil {
 			return nil, err
 		}
@@ -240,7 +241,7 @@ func readWithOrder(name string, profiles map[string]int, order map[string][]stri
 	if err := m.validate(counts); err != nil {
 		return nil, err
 	}
-	if order != nil && m.SchemaVersion == 2 {
+	if order != nil && m.SchemaVersion >= 2 {
 		m.listeningOrder(native, counts, order)
 	}
 	return m, nil
@@ -291,7 +292,7 @@ func decode(data []byte) (*Manifest, error) {
 	if err := json.Unmarshal(data, &header); err != nil {
 		return nil, err
 	}
-	if header.Version != 1 && header.Version != 2 {
+	if header.Version != 1 && header.Version != 2 && header.Version != 3 {
 		return nil, fmt.Errorf("unsupported schema_version %d", header.Version)
 	}
 	if len(data) > envelope(header.Version).manifest {
@@ -322,6 +323,9 @@ func decode(data []byte) (*Manifest, error) {
 					return err
 				}
 				key := k.(string)
+				if header.Version < 3 && (key == "console_image" || key == "box_art" || key == "cover") {
+					return fmt.Errorf("artwork requires v3")
+				}
 				if header.Version == 1 && v2Field(key) {
 					return fmt.Errorf("v2 field %q in v1 manifest", key)
 				}
@@ -336,7 +340,7 @@ func decode(data []byte) (*Manifest, error) {
 			_, err = d.Token()
 		case json.Delim('['):
 			for d.More() {
-				if header.Version == 2 {
+				if header.Version >= 2 {
 					totals[field]++
 					if totals[field] > arrayLimit(field) {
 						return fmt.Errorf("too many %s entries", field)
@@ -361,4 +365,27 @@ func decode(data []byte) (*Manifest, error) {
 	}
 
 	return &m, nil
+}
+
+func openArchive(name string) (*os.File, *zip.Reader, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := f.Stat()
+	if err == nil && (!st.Mode().IsRegular() || st.Size() > v2Archive) {
+		err = fmt.Errorf("expected regular archive up to 256 MiB")
+	}
+	if err == nil {
+		err = checkDirectory(f, st.Size())
+	}
+	var z *zip.Reader
+	if err == nil {
+		z, err = zip.NewReader(f, st.Size())
+	}
+	if err != nil {
+		f.Close()
+		return nil, nil, err
+	}
+	return f, z, nil
 }
