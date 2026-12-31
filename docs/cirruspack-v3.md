@@ -27,16 +27,35 @@ Verify the archive before committing. An absent optional declaration is normal. 
 
 ## Optional game covers
 
-A game may have a `cover` string. Require a root `box_art` object if and only if any game has a cover. It contains `base_url`, `access`, a nonblank `provider` credit and a `rights` statement (both v2 text labels). Bind references to game IDs at build time. Multiple game IDs may intentionally use the same reference. A missing reference requires no network activity.
+A game may have a `cover` string. Require root `box_art` if and only if at least one game has a cover. Require `base_url`, `access`, `provider` and `rights`. The latter two are nonblank v2 text labels. Bind each choice to a stable game ID during generation. Multiple IDs may share a reference. Missing covers use placeholders without any request. No remote image bytes or cache state belong in the archive.
+
+Compare literal ASCII after JSON decoding. No other combinations of console, base and access are valid.
 
 | Exact base_url | Console | Required access |
 | --- | --- | --- |
+| `https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%20Entertainment%20System/Named_Boxarts/` | nes | `on-demand` |
+| `https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/` | snes | `on-demand` |
+| `https://thumbnails.libretro.com/Sega%20-%20Mega%20Drive%20-%20Genesis/Named_Boxarts/` | genesis | `on-demand` |
 | `https://fi.zophar.net/soundcovers/nintendo-nes-nsf/` | nes | `offline-only` |
 | `https://art.example.invalid/covers/` | any supported console | `test-only` |
 
-Compare literal UTF-8 bytes after JSON decoding. A cover matches the entire ASCII expression `[A-Za-z0-9][A-Za-z0-9_-]{0,119}\.(jpg|png)`. Append that single segment unchanged to the base. It is already URL-safe. Never percent-decode, escape a second time, case-fold, trim or resolve a general relative URL. Reject all other origins, schemes, credentials, explicit ports, IP literals, local hosts, queries, fragments, slashes, backslashes, dot segments, controls, whitespace and percent escapes. Do not follow redirects, including same-origin ones.
+### Libretro Thumbnails
 
-**Neither prefix enables live requests.** Offline-only references are private metadata. Test-only permits isolated mock transport with synthetic bytes, never external resolution. No manifest can authorize a host, loosen access, trigger a request or attest to ownership. A future live provider requires reviewed rights, contract and Player allowlist changes. Enforce [connection and cache restrictions](artwork-player.md) independently of manifest validation.
+Require provider exactly `Libretro Thumbnails` and a closed `index` object with `as_of` (valid YYYY-MM-DD retrieval date) and `sha256` (lowercase 64-digit hex digest of the exact saved HTML listing). This documents selection provenance. It does not authenticate the remote response. Credit the index and applicable metadata sources, retain known rights notices and treat rights text as inert. The Player independently enforces [private US identification use](artwork-providers.md) and [connection, display and cache restrictions](artwork-player.md).
+
+Store the **raw filename**, including the lowercase .png suffix, as one ASCII segment matching the entire regular expression below. Limit to 255 bytes. Interior periods including ellipses are literal. No path separators, dot segments, percent escapes, controls, query or fragment delimiters, credentials or scheme syntax are possible.
+
+```text
+[A-Za-z0-9'!(][A-Za-z0-9 _.,!'+()$~-]{0,250}\.png
+```
+
+After validation, copy only RFC 3986 unreserved bytes (ASCII letters, digits, hyphen, period, underscore and tilde) unchanged. Encode every other byte once as percent plus two uppercase hexadecimal digits. Append the result directly to the unchanged base, whose directory is already escaped. Never form-encode, percent-decode the manifest, normalize, case-fold, trim, escape the base again or perform general URL resolution. Check the final serialized URL against this construction. For example, `Pilot's Mix! + Duo (USA, Europe).png` becomes `Pilot%27s%20Mix%21%20%2B%20Duo%20%28USA%2C%20Europe%29.png`.
+
+Only the exact HTTPS host, default port and selected directory are permitted. Reject all redirects, alternate origins, IP literals, explicit ports and local network connections. No network on import, inspection or validation. A manifest cannot initiate requests or override application policy. The new profile extends pre-Player v3. Older Builder readers reject the new fields and origin. Existing v3 archives retain their semantics. Player 0.5.10 still rejects v3.
+
+### Legacy and test profiles
+
+Forbid `index`. Retain the entire ASCII filename grammar `[A-Za-z0-9][A-Za-z0-9_-]{0,119}\.(jpg|png)`. Append unchanged only for local reference comparison. Offline-only references never trigger DNS, HTTP or fallback. Test-only permits isolated mock transport with synthetic bytes and no external resolution.
 
 ## Revisions
 

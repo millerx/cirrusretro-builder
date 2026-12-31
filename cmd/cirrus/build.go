@@ -14,7 +14,7 @@ import (
 	"github.com/millerx/cirrusretro-builder/internal/provider"
 )
 
-const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | build-v3 [--resources DIR] [--mapping FILE [--aliases FILE] [--overrides FILE]] OLD NEW | match-boxart --as-of DATE [--no-intro SNAPSHOT] [--aliases CSV] PACK INDEX_HTML | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
+const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | build-v3 [--resources DIR] [--aliases FILE] [--overrides FILE] [--libretro-index HTML --as-of DATE [--no-intro SNAPSHOT] | --mapping FILE] OLD NEW | match-boxart --as-of DATE [--no-intro SNAPSHOT] [--aliases CSV] PACK INDEX_HTML | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
 
 func buildCommand(args []string) error {
 	switch args[0] {
@@ -45,6 +45,9 @@ func buildCommand(args []string) error {
 	case "build-v3":
 		opts := flag.NewFlagSet("build-v3", flag.ContinueOnError)
 		var o artwork.Options
+		opts.StringVar(&o.LibretroIndex, "libretro-index", "", "local Named_Boxarts index")
+		opts.StringVar(&o.AsOf, "as-of", "", "index retrieval date (YYYY-MM-DD)")
+		snapshot := opts.String("no-intro", "", "content-addressed NES No-Intro snapshot")
 		opts.StringVar(&o.Resources, "resources", "resources/artwork", "artwork resource root")
 		opts.StringVar(&o.Mapping, "mapping", "", "local mapping with HTTPS prefix")
 		opts.StringVar(&o.Aliases, "aliases", "", "regional alias CSV")
@@ -54,6 +57,13 @@ func buildCommand(args []string) error {
 		}
 		if opts.NArg() != 2 {
 			return flag.ErrHelp
+		}
+		if *snapshot != "" {
+			var err error
+			o.NoIntro, err = catalog.ReadSnapshot(*snapshot)
+			if err != nil {
+				return err
+			}
 		}
 		r, err := artwork.Build(opts.Arg(0), opts.Arg(1), o)
 		if err != nil {

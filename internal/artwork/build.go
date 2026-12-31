@@ -14,12 +14,17 @@ import (
 	"unicode/utf8"
 
 	"github.com/millerx/cirrusretro-builder/internal/pack"
+	"github.com/millerx/cirrusretro-builder/internal/provider"
 )
 
 type Options struct {
+	LibretroIndex, AsOf                    string
+	NoIntro                                *provider.Snapshot
 	Resources, Mapping, Aliases, Overrides string
 }
 type Report struct {
+	Overridden    []string `json:"overridden_game_ids,omitempty"`
+	Review        []string `json:"review_game_ids,omitempty"`
 	Games         int      `json:"games"`
 	Matched       int      `json:"matched"`
 	BlankRows     int      `json:"blank_rows"`
@@ -65,8 +70,6 @@ func Build(old, out string, o Options) (Report, error) {
 	if m.SchemaVersion < 2 {
 		return report, fmt.Errorf("build-v3 requires a single-console v2 or v3 predecessor")
 	}
-	m.SchemaVersion = 3
-	m.Revision++
 	dir := filepath.Join(o.Resources, "consoles", m.Console)
 	b, err := local(filepath.Join(dir, "image.json"))
 	if err != nil {
@@ -82,22 +85,36 @@ func Build(old, out string, o Options) (Report, error) {
 		return report, fmt.Errorf("trailing image descriptor data")
 	}
 	m.ConsoleImage = &img
-	if o.Mapping != "" {
+	if o.LibretroIndex != "" {
+		if o.Mapping != "" {
+			return report, fmt.Errorf("Libretro index cannot be mixed with a mapping")
+		}
+		if err = applyIndex(m, o, &report); err != nil {
+			return report, err
+		}
+	} else if o.NoIntro != nil || o.AsOf != "" {
+		return report, fmt.Errorf("index options require --libretro-index")
+	} else if o.Mapping != "" {
 		if err = reconcile(m, o, &report); err != nil {
 			return report, err
 		}
 	} else if o.Aliases != "" || o.Overrides != "" {
 		return report, fmt.Errorf("aliases and overrides require a mapping")
 	}
+	m.SchemaVersion = 3
+	m.Revision++
 	report.Games = len(m.Games)
-	ambiguous := map[string]bool{}
+	pending := map[string]bool{}
+	for _, id := range report.Review {
+		pending[id] = true
+	}
 	for _, id := range report.Ambiguous {
-		ambiguous[id] = true
+		pending[id] = true
 	}
 	for _, g := range m.Games {
 		if g.Cover != nil {
 			report.Matched++
-		} else if !ambiguous[g.ID] {
+		} else if !pending[g.ID] {
 			report.Unmatched = append(report.Unmatched, g.ID)
 		}
 	}
@@ -162,6 +179,9 @@ func reconcile(m *pack.Manifest, o Options, report *Report) error {
 	base := strings.TrimSuffix(string(prefix), "\r")
 	if !ok {
 		return fmt.Errorf("missing mapping header")
+	}
+	if base == pack.LibretroBase(m.Console) {
+		return fmt.Errorf("use --libretro-index for Libretro mappings")
 	}
 	if _, err = pack.ResolveCover(m.Console, base, "test.png"); err != nil {
 		return err
