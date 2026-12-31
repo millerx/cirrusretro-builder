@@ -199,11 +199,12 @@ var datTerritories = map[string]string{
 // ClassifyNoIntro describes naming evidence. A DAT entry cannot by itself
 // confirm a title's US commercial distribution or a soundtrack's origin.
 func ClassifyNoIntro(name string) string {
-	_, _, class := noIntroName(name)
+	_, _, class := NoIntroName(name)
 	return class
 }
 
-func noIntroName(name string) (title, territory, class string) {
+// NoIntroName parses a title, territory and variant from a No-Intro release label.
+func NoIntroName(name string) (title, territory, class string) {
 	for _, m := range group.FindAllStringSubmatchIndex(name, -1) {
 		parts := strings.Split(name[m[2]:m[3]], ",")
 		region, valid := "unknown", true
@@ -261,7 +262,7 @@ func noIntroVariant(suffix, base, original string) string {
 }
 
 func datRelease(name, id string) Release {
-	title, region, class := noIntroName(name)
+	title, region, class := NoIntroName(name)
 	status := "excluded"
 	if slices.Contains([]string{"us-listed", "worldwide", "regional"}, class) {
 		status = "candidate"

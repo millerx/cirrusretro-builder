@@ -30,7 +30,10 @@ type Report struct {
 }
 
 func local(name string) ([]byte, error) {
-	const limit = 1 << 20
+	return boundedInput(name, 1<<20)
+}
+
+func boundedInput(name string, limit int64) ([]byte, error) {
 	st, err := os.Stat(name)
 	if err != nil {
 		return nil, err
@@ -47,7 +50,7 @@ func local(name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > limit || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+	if int64(len(b)) > limit || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
 		return nil, fmt.Errorf("invalid artwork input %q", name)
 	}
 	return b, nil

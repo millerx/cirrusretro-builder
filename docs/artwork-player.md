@@ -11,7 +11,7 @@ Target a separate Player milestone after [0.5.10 main](https://github.com/miller
 
 ## On-demand behavior and limits
 
-Current real references are **offline-only**. Show placeholders and issue no requests, including DNS, even if a cached URL or edited metadata suggests otherwise. Exercise the following behavior with the test-only mock transport. Enabling a real origin later requires rights clearance for automated access, caching including stale retention, attribution and use, plus an explicit contract and application policy update.
+Current real references are **offline-only**. Exclude Zophar from all automated retrieval and fallback. [Libretro index reports and ScreenScraper assessment](artwork-providers.md) authorize no runtime providers. Show placeholders and issue no requests, including DNS, even if a cached URL or edited metadata suggests otherwise. Exercise the following behavior with the test-only mock transport. Enabling a real origin later requires rights clearance for automated access, caching including stale retention, attribution and use, plus an explicit contract and application policy update.
 
 - For an approved visible game, resolve only the validated reference and load asynchronously off the audio and UI threads. No mapping means a placeholder without a request. No bulk prefetch, backend, credentials, accounts, analytics or telemetry. No network dependency for music, launch or installation.
 - Use a local bounded cache keyed by the complete validated URL and provider policy. Deduplicate concurrent loads for the same key. Cancel obsolete observers and prevent late results from updating reused cells. Never use a supplied filename as a cache path. On collection update or removal retire obsolete bindings.

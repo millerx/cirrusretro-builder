@@ -17,5 +17,5 @@ This is a decision and risk inventory, not authority to implement all items. Rec
 | ZIP safety | Reject traversal, absolute paths, symlinks, duplicate normalized names, excessive expansion ratios/count/sizes and bad checksums; define deterministic archive creation rules. |
 | Builder portability | CI builds Linux, macOS and Windows targets. B5 tests reproducible output. Cache and pack publication require local hard-link support. Native macOS/Windows runtime acceptance remains future work. |
 | Player integration | Player v2 acceptance completed. Implement [v3 import and artwork](docs/artwork-player.md) separately and verify in-place upgrades on device. |
-| Game artwork | Keep Zophar references offline-only. Any live origin needs separate rights, terms, security review and contract support. No bulk retrieval. |
+| Game artwork | Exclude Zophar from automated retrieval. [Libretro filename matching](docs/artwork-providers.md) is local. Confirm third-party access, caching, stale retention, credits and underlying rights before any live provider or contract change. No bulk retrieval. |
 | Later features | Favoriting, shuffle, repeat, console artwork, visualizations and broader formats are not part of B1. |

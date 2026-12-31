@@ -2,7 +2,7 @@
 
 Cross-platform **Go** CLI for curating and packaging game music collections for [Cirrus Retro on iPhone](https://github.com/millerx/cirrusretro-ios).
 
-The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music files); the Player independently imports and plays them. Builder 0.6.1 adds optional offline console photographs, credits and game cover references. See the [v3 contract](docs/cirruspack-v3.md), [JSON Schema](schema/manifest-v3.json), [resource notices](resources/artwork/ATTRIBUTION.md), [generation guide](docs/generation.md#build-an-artwork-revision-with-builder-061) and [Player handoff](docs/artwork-player.md). The current real cover references are offline-only.
+The Builder produces versioned `.cirruspack` archives (ZIP + JSON + native music files); the Player independently imports and plays them. Builder 0.6.1 adds optional offline console photographs, credits and game cover references. See the [v3 contract](docs/cirruspack-v3.md), [JSON Schema](schema/manifest-v3.json), [resource notices](resources/artwork/ATTRIBUTION.md), [generation guide](docs/generation.md#build-an-artwork-revision-with-builder-061) and [Player handoff](docs/artwork-player.md). The current real cover references are offline-only. Use [match-boxart](docs/artwork-providers.md) to measure Libretro filename coverage from local indexes and NES No-Intro metadata.
 
 Builder 0.5.3 introduced single-console personal collections with native NSF and NSFe. See the [v2 contract](docs/cirruspack-v2.md), [schema](schema/manifest-v2.json), and [generation and Player handoff](docs/b6c-handoff.md). The [v1 contract](docs/cirruspack-v1.md) and [JSON Schema](schema/manifest-v1.json) define the interchange format introduced in Builder 0.1.0.
 

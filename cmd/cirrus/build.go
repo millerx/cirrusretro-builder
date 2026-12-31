@@ -11,12 +11,37 @@ import (
 	"github.com/millerx/cirrusretro-builder/internal/catalog"
 	"github.com/millerx/cirrusretro-builder/internal/collection"
 	"github.com/millerx/cirrusretro-builder/internal/pack"
+	"github.com/millerx/cirrusretro-builder/internal/provider"
 )
 
-const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | build-v3 [--resources DIR] [--mapping FILE [--aliases FILE] [--overrides FILE]] OLD NEW | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
+const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | build-v3 [--resources DIR] [--mapping FILE [--aliases FILE] [--overrides FILE]] OLD NEW | match-boxart --as-of DATE [--no-intro SNAPSHOT] [--aliases CSV] PACK INDEX_HTML | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
 
 func buildCommand(args []string) error {
 	switch args[0] {
+	case "match-boxart":
+		opts := flag.NewFlagSet(args[0], flag.ContinueOnError)
+		date := opts.String("as-of", "", "index retrieval date (YYYY-MM-DD)")
+		snapshot := opts.String("no-intro", "", "content-addressed NES No-Intro snapshot")
+		aliases := opts.String("aliases", "", "private, confirmed alternate titles")
+		if err := opts.Parse(args[1:]); err != nil {
+			return err
+		}
+		if opts.NArg() != 2 || *date == "" {
+			return flag.ErrHelp
+		}
+		var dat *provider.Snapshot
+		if *snapshot != "" {
+			var err error
+			dat, err = catalog.ReadSnapshot(*snapshot)
+			if err != nil {
+				return err
+			}
+		}
+		report, err := artwork.MatchBoxart(opts.Arg(0), opts.Arg(1), *date, *aliases, dat)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(report)
 	case "build-v3":
 		opts := flag.NewFlagSet("build-v3", flag.ContinueOnError)
 		var o artwork.Options
