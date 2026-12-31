@@ -166,7 +166,7 @@ func TestSnapshotIntegrity(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, p, bytes.ReplaceAll(b, []byte("Study"), []byte("Other")))
-	if _, err := readSnapshot(p); err == nil {
+	if _, err := ReadSnapshot(p); err == nil {
 		t.Fatal("altered snapshot accepted")
 	}
 }

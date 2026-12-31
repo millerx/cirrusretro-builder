@@ -58,7 +58,7 @@ B1 merged via PR #1; owner confirmed completion.
 ### Artwork and Cirruspack v3 (0.6.1)
 
 - Preserve v2 music, identities and migration checks. Add verified console photos and structured credits, deterministic offline mapping to stable games, optional restricted references, synthetic fixtures and private revision candidates.
-- [Specification](docs/cirruspack-v3.md) · [Generation](docs/generation.md) · [Player handoff](docs/artwork-player.md). Player implementation and owner device checks are separate. Real game references stay offline-only.
+- [Specification](docs/cirruspack-v3.md) · [Generation](docs/generation.md) · [Player handoff](docs/artwork-player.md). Player implementation and owner device checks are separate. Real game references stay offline-only. [Local filename coverage](docs/artwork-providers.md) uses per-console Libretro indexes and existing NES No-Intro evidence.
 
 ### B7 — SNES and Genesis expansion (0.7.0; proposed)
 - Adapt source formats, content organization and catalog enrichment; retain the same stable package contract where practical.

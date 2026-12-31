@@ -32,7 +32,7 @@ func Sync(db *sql.DB, dir string, caches []string) error {
 	}
 	seen := map[[2]string]bool{}
 	for _, path := range caches {
-		s, err := readSnapshot(path)
+		s, err := ReadSnapshot(path)
 		if err != nil {
 			return err
 		}
@@ -87,7 +87,8 @@ VALUES(?,?,?,?,?,?,?)`, r.SHA256, id, r.Format, r.Tracks, r.Tags["game"], r.Tags
 	return tx.Commit()
 }
 
-func readSnapshot(path string) (*provider.Snapshot, error) {
+// ReadSnapshot verifies the content-addressed provider cache without opening a database.
+func ReadSnapshot(path string) (*provider.Snapshot, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
