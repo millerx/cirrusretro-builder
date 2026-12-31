@@ -109,13 +109,31 @@ func titleKey(title string) string {
 	}, s)
 }
 
-func thumbnailName(original string) string {
+func substituteReserved(original string) string {
 	return strings.Map(func(r rune) rune {
 		if strings.ContainsRune("&*/:\x60<>?\\|\"", r) {
 			return '_'
 		}
 		return r
-	}, original) + ".png"
+	}, original)
+}
+
+// Without the DAT, the index has already lost the distinction between
+// reserved characters and underscores. Account for both keys when checking
+// for other games that could own the same filename.
+func registerTitle(keys map[string][]string, owners index, id, title string, indexOnly bool) {
+	primary := titleKey(title)
+	if primary != "" {
+		keys[id] = append(keys[id], primary)
+		owners.add(primary, id)
+	}
+	if indexOnly {
+		if alt := titleKey(substituteReserved(title)); alt != "" {
+			alt = "_:" + alt
+			keys[id] = append(keys[id], alt)
+			owners.add(alt, id)
+		}
+	}
 }
 
 type candidate struct {
@@ -144,6 +162,9 @@ func evidence(dat *provider.Snapshot, names map[string]bool) map[string]*pool {
 			return
 		}
 		k := titleKey(title) + "|" + region
+		if dat == nil && strings.Contains(title, "_") {
+			k = "_:" + k
+		}
 		p := byTitle[k]
 		if p == nil {
 			p = &pool{}
@@ -173,7 +194,7 @@ func evidence(dat *provider.Snapshot, names map[string]bool) map[string]*pool {
 	}
 	if dat != nil {
 		for _, r := range dat.Releases {
-			add(r.Original, r.Key, thumbnailName(r.Original))
+			add(r.Original, r.Key, substituteReserved(r.Original)+".png")
 		}
 	} else {
 		for name := range names {
@@ -269,15 +290,9 @@ func MatchBoxart(packPath, indexPath, date, aliases string, dat *provider.Snapsh
 	}
 	keys := map[string][]string{}
 	owners := index{}
-	add := func(id, title string) {
-		if k := titleKey(title); k != "" {
-			keys[id] = append(keys[id], k)
-			owners.add(k, id)
-		}
-	}
 	for _, g := range m.Games {
 		keys[g.ID] = nil
-		add(g.ID, g.Title)
+		registerTitle(keys, owners, g.ID, g.Title, dat == nil)
 	}
 	if aliases != "" {
 		data, err := local(aliases)
@@ -289,7 +304,7 @@ func MatchBoxart(packPath, indexPath, date, aliases string, dat *provider.Snapsh
 			if _, ok := keys[row[1]]; !ok || row[0] != m.Collection || titleKey(row[2]) == "" {
 				return fmt.Errorf("unknown game or invalid alias")
 			}
-			add(row[1], row[2])
+			registerTitle(keys, owners, row[1], row[2], dat == nil)
 			return nil
 		})
 		if err != nil {

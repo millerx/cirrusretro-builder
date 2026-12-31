@@ -134,3 +134,30 @@ func TestMatchPolicy(t *testing.T) {
 		t.Fatal("index enabled v3 network origin")
 	}
 }
+
+func TestIndexOnlySubstitutionOwnership(t *testing.T) {
+	for _, console := range []string{"snes", "genesis"} {
+		names, err := boxNames([]byte(page(console, "Sky%20_%20Sea%20%28USA%29.png")), systems[console])
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := evidence(nil, names)
+		keys, owners := map[string][]string{}, index{}
+		first := pack.Game{ID: "a", Title: "Sky & Sea", ReleaseRegion: "US"}
+		second := pack.Game{ID: "b", Title: "Sky Sea", ReleaseRegion: "US"}
+		registerTitle(keys, owners, first.ID, first.Title, true)
+		if row := matchGame(first, keys[first.ID], owners, ev, names); row.Filename != "Sky _ Sea (USA).png" {
+			t.Fatal(console, row)
+		}
+		literal := map[string]bool{"Sky Sea (USA).png": true}
+		if row := matchGame(first, keys[first.ID], owners, evidence(nil, literal), literal); row.Status != "unmatched" {
+			t.Fatal("literal name misassigned", console, row)
+		}
+		registerTitle(keys, owners, second.ID, second.Title, true)
+		for _, g := range []pack.Game{first, second} {
+			if row := matchGame(g, keys[g.ID], owners, ev, names); row.Status != "ambiguous" || row.Filename != "" {
+				t.Fatal(console, row)
+			}
+		}
+	}
+}
