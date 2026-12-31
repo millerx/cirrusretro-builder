@@ -9,6 +9,7 @@ import (
 	"hash/crc32"
 	"image"
 	"image/jpeg"
+	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -129,6 +130,19 @@ func TestImageProfiles(t *testing.T) {
 			t.Fatal("accepted malformed PNG")
 		}
 	}
+	// Interpose a valid ancillary chunk between two IDATs.
+	extra := func(kind string, payload []byte) []byte {
+		part := binary.BigEndian.AppendUint32(nil, uint32(len(payload)))
+		part = append(part, kind...)
+		part = append(part, payload...)
+		return binary.BigEndian.AppendUint32(part, crc32.ChecksumIEEE(part[4:]))
+	}
+	split := append(bytes.Clone(b[:len(b)-12]), extra("gAMA", []byte{0, 0, 177, 143})...)
+	split = append(split, extra("IDAT", []byte{0})...)
+	split = append(split, b[len(b)-12:]...)
+	if checkImage("image/png", split) == nil {
+		t.Fatal("nonconsecutive data chunks")
+	}
 	binary.BigEndian.PutUint32(b[16:], 5000)
 	binary.BigEndian.PutUint32(b[20:], 5000)
 	binary.BigEndian.PutUint32(b[29:], crc32.ChecksumIEEE(b[12:29]))
@@ -141,6 +155,15 @@ func TestImageProfiles(t *testing.T) {
 	}
 	if err := checkImage("image/jpeg", buf.Bytes()); err != nil {
 		t.Fatal(err)
+	}
+	badScan := bytes.Clone(buf.Bytes())
+	start := bytes.Index(badScan, []byte{0xff, 0xda})
+	if start < 0 {
+		t.Fatal("no scan")
+	}
+	copy(badScan[start+11:], []byte{1, 2, 3})
+	if checkImage("image/jpeg", badScan) == nil {
+		t.Fatal("invalid baseline scan parameters")
 	}
 	if checkImage("image/jpeg", append(buf.Bytes(), 0)) == nil {
 		t.Fatal("appended JPEG")
@@ -172,5 +195,28 @@ func TestPermanentConsoleResources(t *testing.T) {
 		if err = m.validateArtwork(func(name string) ([]byte, error) { return []byte{}, nil }); err == nil {
 			t.Fatal("empty image")
 		}
+	}
+}
+
+func TestRequireFirstPNGHeader(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewNRGBA64(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	original := buf.Bytes()
+	if original[24] != 16 {
+		t.Fatal("expected a 16-bit study")
+	}
+	// A leading ancillary chunk puts plausible 8-bit profile bytes at
+	// the offsets where a valid file would have its IHDR values.
+	chunk := make([]byte, 28)
+	binary.BigEndian.PutUint32(chunk, 16)
+	copy(chunk[4:], "iCCP")
+	chunk[16], chunk[17] = 8, 6
+	binary.BigEndian.PutUint32(chunk[24:], crc32.ChecksumIEEE(chunk[4:24]))
+	forged := append(bytes.Clone(original[:8]), chunk...)
+	forged = append(forged, original[8:]...)
+	if staticPNG(forged) || checkImage("image/png", forged) == nil {
+		t.Fatal("accepted misplaced 16-bit header")
 	}
 }

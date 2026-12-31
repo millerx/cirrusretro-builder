@@ -110,10 +110,10 @@ func checkImage(media string, b []byte) error {
 	var err error
 	switch media {
 	case "image/png":
-		cfg, err = png.DecodeConfig(bytes.NewReader(b))
-		if err == nil && !staticPNG(b) {
+		if !staticPNG(b) {
 			return fmt.Errorf("unsupported PNG profile")
 		}
+		cfg, err = png.DecodeConfig(bytes.NewReader(b))
 	case "image/jpeg":
 		if !baselineJPEG(b) {
 			return fmt.Errorf("unsupported JPEG profile")
@@ -146,19 +146,33 @@ func checkImage(media string, b []byte) error {
 // Only non-interlaced 8-bit RGB/RGBA with bounded, known chunk types.
 // Auxiliary color metadata is opaque. Never inflate embedded profiles.
 func staticPNG(b []byte) bool {
-	if len(b) < 33 || b[24] != 8 || (b[25] != 2 && b[25] != 6) || b[28] != 0 {
+	// Verify the first chunk before interpreting offsets within its payload.
+	// The standard decoder can skip ancillary chunks before IHDR.
+	if len(b) < 33 || binary.BigEndian.Uint32(b[8:12]) != 13 || string(b[12:16]) != "IHDR" {
 		return false
 	}
-	b = b[8:]
-	for i := 0; i < 4096 && len(b) >= 12; i++ {
+	if b[24] != 8 || (b[25] != 2 && b[25] != 6) || b[28] != 0 {
+		return false
+	}
+	b = b[33:]
+	seen := map[string]bool{}
+	data := false
+	for i := 1; i < 4096 && len(b) >= 12; i++ {
 		size := uint64(binary.BigEndian.Uint32(b)) + 12
 		if size > uint64(len(b)) {
 			return false
 		}
-		switch string(b[4:8]) {
-		case "IHDR", "IDAT", "pHYs", "iCCP", "cHRM", "sRGB", "gAMA":
+		kind := string(b[4:8])
+		switch kind {
+		case "IDAT":
+			data = true
+		case "pHYs", "iCCP", "cHRM", "sRGB", "gAMA":
+			if data || seen[kind] {
+				return false
+			}
+			seen[kind] = true
 		case "IEND":
-			return size == 12 && len(b) == 12
+			return data && size == 12 && len(b) == 12
 		default:
 			return false
 		}
@@ -188,7 +202,8 @@ func baselineJPEG(b []byte) bool {
 			}
 			frame = true
 		case marker == 0xda:
-			if !frame || size != 14 || b[4] != 3 {
+			// Go decodes baseline scans even with invalid progression fields.
+			if !frame || size != 14 || b[4] != 3 || b[11] != 0 || b[12] != 63 || b[13] != 0 {
 				return false
 			}
 			for j := size; j < len(b)-1; j++ {
