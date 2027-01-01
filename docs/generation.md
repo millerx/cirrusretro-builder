@@ -76,6 +76,20 @@ The default resource root is `resources/artwork`. The console selects `consoles/
 - `--overrides FILE` accepts the same first two columns and a filename, or an empty third column to suppress a match. Preserve this file across builds. Unknown IDs, duplicate overrides, unsafe references and invalid rows fail the build. Each input is bounded to 1 MiB, each CSV to 8,192 rows and each field to 1,024 UTF-8 bytes.
 - Identical choices coalesce. A title pointing to multiple IDs is reported as an ambiguous key and contributes no choice. Conflicting filenames for a game leave that game ambiguous unless overridden. The JSON report lists matched and total counts, blanks, unknown and ambiguous keys, unmatched game IDs and unresolved conflicting IDs. All games retain their music. Coverage counts references only. It makes no claim about remote availability.
 
+### Private track-open references
+
+The original Zophar mapping defaults to offline-only. Explicitly select the [track-open profile](cirruspack-v3.md#zophar-track-open) only for the verified owner NES mapping. The first line is the exact Zophar base. Every row including blanks must use an existing, unambiguous music member path. Titles, aliases, overrides, indexes and alternate hosts are excluded from this mode. An empty filename contributes no assignment. Conflicts remain unmapped. A supplied mapping fully replaces the predecessor's provider. No live checks occur.
+
+```sh
+umask 077
+cirrus build-v3 --track-open --mapping "$private_dir/nes-zophar.txt" \
+  "$old" "$new" > "$private_dir/track-open.json"
+cirrus validate-update "$old" "$new"
+cirrus compare "$old" "$new"
+```
+
+Keep the source mapping and its checksum privately. Compare each resulting game assignment with the owner file. Keep the accepted package and wait for a compatible Player before installation.
+
 ### Libretro on-demand references
 
 Use the [saved per-console index](artwork-providers.md#measure-coverage-locally) and the same content-addressed No-Intro snapshot as match-boxart. Supply the actual retrieval date. The following example uses the December 31 index.

@@ -79,7 +79,7 @@ func TestLibretroFixture(t *testing.T) {
 			idx := *a.Index
 			a.Index = &idx
 			mutate(&a)
-			if err := a.validateSource("nes"); err == nil {
+			if _, err := a.profile("nes"); err == nil {
 				t.Fatal("unsafe source accepted")
 			}
 		})

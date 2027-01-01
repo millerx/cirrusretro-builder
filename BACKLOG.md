@@ -16,6 +16,6 @@ This is a decision and risk inventory, not authority to implement all items. Rec
 | Identity and revisions | B4 persists identity through rename, exact deduplication and explicitly confirmed same-layout replacements. Different subsong layouts require distinct items. Player update/removal semantics remain separate. |
 | ZIP safety | Reject traversal, absolute paths, symlinks, duplicate normalized names, excessive expansion ratios/count/sizes and bad checksums; define deterministic archive creation rules. |
 | Builder portability | CI builds Linux, macOS and Windows targets. B5 tests reproducible output. Cache and pack publication require local hard-link support. Native macOS/Windows runtime acceptance remains future work. |
-| Player integration | Player v2 acceptance completed. Implement [v3 import and artwork](docs/artwork-player.md) separately and verify in-place upgrades on device. |
-| Game artwork | Exclude Zophar from automated retrieval. [Libretro filename matching](docs/artwork-providers.md) is local. Recheck Libretro policy before the private US Player release. Test bounded thumbnails, HTTP directives, opt-in and offline fallback. No bulk retrieval. |
+| Player integration | Player v2 acceptance completed. Coordinate the [track-open extension](docs/artwork-player.md) with Player 0.5.11. Owner device acceptance remains separate. |
+| Game artwork | Recheck [provider policies](docs/artwork-providers.md) before release. Test explicit track-list opens, bounded JPEG decoding and provider-specific consent, cache and denial handling. GitHub remains an evaluated alternative. No automatic host fallback or bulk retrieval. |
 | Later features | Favoriting, shuffle, repeat, console artwork, visualizations and broader formats are not part of B1. |

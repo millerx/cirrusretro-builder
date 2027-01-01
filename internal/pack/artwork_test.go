@@ -220,3 +220,50 @@ func TestRequireFirstPNGHeader(t *testing.T) {
 		t.Fatal("accepted misplaced 16-bit header")
 	}
 }
+
+func TestTrackOpenProfile(t *testing.T) {
+	const next = "../../examples/track-open-v3.cirruspack"
+	const old = "../../examples/libretro-v3.cirruspack"
+	d, err := Compare(old, next)
+	if err != nil || d.ValidateUpdate() != nil || len(d.Changes) != 2 {
+		t.Fatal(err, d)
+	}
+	if _, err := Read("../../examples/invalid-access-v3.cirruspack"); err == nil {
+		t.Fatal("accepted mixed provider and mode")
+	}
+	m, err := Read(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := *m.BoxArt
+	name := *m.Games[0].Cover
+	if a.Access != TrackOpen || a.Provider != ZopharProvider || a.BaseURL != NESBase || a.Index != nil || name != "nes_cirrus_synthetic_study.jpg" {
+		t.Fatal(a, name)
+	}
+	for _, valid := range []string{name, "nes_A-1_s.jpg", "nes_" + strings.Repeat("x", 116) + ".jpg"} {
+		u, err := ResolveCover("nes", a.BaseURL, valid)
+		if err != nil || u != NESBase+valid || a.CheckCover("nes", valid) != nil {
+			t.Fatal(valid, err)
+		}
+	}
+	for _, bad := range []string{"nes_.jpg", "nes_-.jpg", "nes_a.JPG", "nes_a.png", "study.jpg", "nes_%2F.jpg", "nes_a/../x.jpg", "nes_a\\x.jpg", "nes_a#x.jpg", "nes_a?x.jpg", "nes_a.jpg\n", "nes_é.jpg", "nes_" + strings.Repeat("x", 117) + ".jpg"} {
+		if a.CheckCover("nes", bad) == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	if a.CheckCover("snes", name) == nil {
+		t.Fatal("cross-console")
+	}
+	for _, change := range []func(*BoxArt){
+		func(b *BoxArt) { b.BaseURL = StudyBase }, func(b *BoxArt) { b.BaseURL = LibretroBase("nes") },
+		func(b *BoxArt) { b.BaseURL = NESBase + "../" }, func(b *BoxArt) { b.Provider = LibretroProvider },
+		func(b *BoxArt) { b.Access = "on-demand" }, func(b *BoxArt) { b.Access = "test-only" },
+		func(b *BoxArt) { b.Index = &ArtworkIndex{AsOf: "2026-12-31", SHA256: strings.Repeat("a", 64)} },
+	} {
+		b := a
+		change(&b)
+		if b.CheckCover("nes", name) == nil {
+			t.Errorf("accepted %+v", b)
+		}
+	}
+}

@@ -176,7 +176,8 @@
           "enum": [
             "offline-only",
             "test-only",
-            "on-demand"
+            "on-demand",
+            "track-open"
           ]
         },
         "index": {
@@ -209,13 +210,30 @@
       "then": {
         "properties": {
           "access": {
-            "const": "offline-only"
+            "enum": [
+              "offline-only",
+              "track-open"
+            ]
           }
         },
         "not": {
           "required": [
             "index"
           ]
+        },
+        "if": {
+          "properties": {
+            "access": {
+              "const": "track-open"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "provider": {
+              "const": "Zophar's Domain"
+            }
+          }
         }
       },
       "else": {
@@ -571,6 +589,36 @@
                 "cover": {
                   "type": "string",
                   "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,119}\\.(jpg|png)$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "box_art"
+        ],
+        "properties": {
+          "box_art": {
+            "properties": {
+              "access": {
+                "const": "track-open"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "games": {
+            "items": {
+              "properties": {
+                "cover": {
+                  "type": "string",
+                  "pattern": "^nes_[A-Za-z0-9][A-Za-z0-9_-]{0,115}\\.jpg$"
                 }
               }
             }

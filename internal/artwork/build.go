@@ -18,6 +18,7 @@ import (
 )
 
 type Options struct {
+	TrackOpen                              bool
 	LibretroIndex, AsOf                    string
 	NoIntro                                *provider.Snapshot
 	Resources, Mapping, Aliases, Overrides string
@@ -63,6 +64,9 @@ func boundedInput(name string, limit int64) ([]byte, error) {
 
 func Build(old, out string, o Options) (Report, error) {
 	var report Report
+	if o.TrackOpen && (o.Mapping == "" || o.Aliases != "" || o.Overrides != "") {
+		return report, fmt.Errorf("--track-open requires an owner path mapping without aliases or overrides")
+	}
 	m, err := pack.Read(old)
 	if err != nil {
 		return report, err
@@ -180,11 +184,22 @@ func reconcile(m *pack.Manifest, o Options, report *Report) error {
 	if !ok {
 		return fmt.Errorf("missing mapping header")
 	}
-	if base == pack.LibretroBase(m.Console) {
-		return fmt.Errorf("use --libretro-index for Libretro mappings")
-	}
-	if _, err = pack.ResolveCover(m.Console, base, "test.png"); err != nil {
-		return err
+	source := &pack.BoxArt{BaseURL: base}
+	switch {
+	case base == pack.NESBase && m.Console == "nes":
+		source.Provider = pack.ZopharProvider
+		source.Access = "offline-only"
+		source.Rights = "Private references only. Cover rights remain with their owners. Retrieval and reuse require separate clearance."
+		if o.TrackOpen {
+			source.Access = pack.TrackOpen
+			source.Rights = "Owner-supplied mapping. Private US identification only on explicit track-list open. Artwork belongs to its respective rightsholders. No redistribution."
+		}
+	case base == pack.StudyBase && !o.TrackOpen:
+		source.Access = "test-only"
+		source.Provider = "Builder synthetic study"
+		source.Rights = "CC0-1.0"
+	default:
+		return fmt.Errorf("invalid mapping origin for console or access mode")
 	}
 	paths, exact, normalized := index{}, index{}, index{}
 	ids := map[string]bool{}
@@ -228,11 +243,14 @@ func reconcile(m *pack.Manifest, o Options, report *Report) error {
 	choices := index{}
 	err = rows(body, 2, func(r []string) error {
 		key, name := r[0], r[1]
+		if o.TrackOpen && (!strings.HasPrefix(key, "music/") || paths[key] == "") {
+			return fmt.Errorf("track-open requires a unique inventoried music path")
+		}
 		if name == "" {
 			report.BlankRows++
 			return nil
 		}
-		if _, err := pack.ResolveCover(m.Console, base, name); err != nil {
+		if err := source.CheckCover(m.Console, name); err != nil {
 			return err
 		}
 		var id string
@@ -264,7 +282,7 @@ func reconcile(m *pack.Manifest, o Options, report *Report) error {
 			return fmt.Errorf("duplicate override")
 		}
 		if name != "" {
-			if _, err := pack.ResolveCover(m.Console, base, name); err != nil {
+			if err := source.CheckCover(m.Console, name); err != nil {
 				return err
 			}
 		}
@@ -287,11 +305,7 @@ func reconcile(m *pack.Manifest, o Options, report *Report) error {
 		}
 		if name != "" {
 			g.Cover = &name
-			if base == pack.NESBase {
-				m.BoxArt = &pack.BoxArt{Access: "offline-only", BaseURL: base, Provider: "Zophar's Domain", Rights: "Private references only. Cover rights remain with their owners. Retrieval and reuse require separate clearance."}
-			} else {
-				m.BoxArt = &pack.BoxArt{Access: "test-only", BaseURL: base, Provider: "Builder synthetic study", Rights: "CC0-1.0"}
-			}
+			m.BoxArt = source
 		}
 	}
 	return nil

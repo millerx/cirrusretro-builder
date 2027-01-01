@@ -154,6 +154,17 @@ def generate_v3():
     live["games"][0]["cover"] = "mix%252Fsecret.png"
     write_archive("invalid-escape-v3", live, payloads)
 
+    # Reserved synthetic filename. Block its live resolution in the Player.
+    mapped = deepcopy(manifest)
+    mapped["revision"] = 5
+    mapped["box_art"] = dict(base_url="https://fi.zophar.net/soundcovers/nintendo-nes-nsf/",
+                             access="track-open", provider="Zophar's Domain",
+                             rights="CC0-1.0 synthetic example. Use mock transport only.")
+    mapped["games"][0]["cover"] = "nes_cirrus_synthetic_study.jpg"
+    write_archive("track-open-v3", mapped, payloads)
+    mapped["box_art"]["access"] = "on-demand"
+    write_archive("invalid-access-v3", mapped, payloads)
+
     game["cover"] = "%2e%2e%2fescape.png"
     write_archive("invalid-url-v3", manifest, payloads)
     game["cover"] = "study.png"
