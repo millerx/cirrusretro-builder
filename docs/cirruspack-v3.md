@@ -36,8 +36,20 @@ Compare literal ASCII after JSON decoding. No other combinations of console, bas
 | `https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%20Entertainment%20System/Named_Boxarts/` | nes | `on-demand` |
 | `https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/` | snes | `on-demand` |
 | `https://thumbnails.libretro.com/Sega%20-%20Mega%20Drive%20-%20Genesis/Named_Boxarts/` | genesis | `on-demand` |
-| `https://fi.zophar.net/soundcovers/nintendo-nes-nsf/` | nes | `offline-only` |
+| `https://fi.zophar.net/soundcovers/nintendo-nes-nsf/` | nes | `offline-only` or `track-open` |
 | `https://art.example.invalid/covers/` | any supported console | `test-only` |
+
+### Source selection and compatibility
+
+Select a closed profile by access, console, exact base and provider. The profile supplies the filename grammar, provenance requirement, response type and permitted trigger. A package can select only one profile. Never infer access from a hostname or upgrade an existing offline reference. Only the exact HTTPS origin and directory are permitted. No explicit ports, user info, redirects, alternate origins, local connections or requests during import. Enforce the [Player policy](artwork-player.md) separately.
+
+The new optional `track-open` discriminator extends v3 without changing any prior valid archive. Builder readers through PR 15 and Player 0.5.11 build 28 reject this new value. Player 0.5.10 rejects all v3. Preserve installed collections on rejection. Require a compatible Player before transferring a new revision. Never reinterpret unsupported modes as another mode.
+
+### Zophar track-open
+
+Require `provider` exactly `Zophar's Domain`, `access` exactly `track-open`, NES and the literal Zophar base above. Forbid `index`. Require the whole raw ASCII segment to match `nes_[A-Za-z0-9][A-Za-z0-9_-]{0,115}\.jpg`. Append unchanged. No decoding or URL resolution. Expect a single static JPEG. Reserve `nes_cirrus_synthetic_study.jpg` for mocks only, with live DNS and HTTP prohibited.
+
+Use only the owner's existing assignments to music paths, bound to stable game IDs. A manifest cannot establish ownership or consent. Require the private US installation's explicit provider authorization and verified collection before any access. At most one fetch on explicit opening of a game's track list. Never request for a blank mapping, automatic navigation, retry timer or provider fallback.
 
 ### Libretro Thumbnails
 
@@ -50,8 +62,6 @@ Store the **raw filename**, including the lowercase .png suffix, as one ASCII se
 ```
 
 After validation, copy only RFC 3986 unreserved bytes (ASCII letters, digits, hyphen, period, underscore and tilde) unchanged. Encode every other byte once as percent plus two uppercase hexadecimal digits. Append the result directly to the unchanged base, whose directory is already escaped. Never form-encode, percent-decode the manifest, normalize, case-fold, trim, escape the base again or perform general URL resolution. Check the final serialized URL against this construction. For example, `Pilot's Mix! + Duo (USA, Europe).png` becomes `Pilot%27s%20Mix%21%20%2B%20Duo%20%28USA%2C%20Europe%29.png`.
-
-Only the exact HTTPS host, default port and selected directory are permitted. Reject all redirects, alternate origins, IP literals, explicit ports and local network connections. No network on import, inspection or validation. A manifest cannot initiate requests or override application policy. The new profile extends pre-Player v3. Older Builder readers reject the new fields and origin. Existing v3 archives retain their semantics. Player 0.5.10 still rejects v3.
 
 ### Legacy and test profiles
 

@@ -14,7 +14,7 @@ import (
 	"github.com/millerx/cirrusretro-builder/internal/provider"
 )
 
-const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | build-v3 [--resources DIR] [--aliases FILE] [--overrides FILE] [--libretro-index HTML --as-of DATE [--no-intro SNAPSHOT] | --mapping FILE] OLD NEW | match-boxart --as-of DATE [--no-intro SNAPSHOT] [--aliases CSV] PACK INDEX_HTML | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
+const buildUsage = "cirrus build DB DIR COLLECTION_ID REVISION OUTPUT | build-v2 [--source TEXT --rights TEXT] [--previous PACK] DB DIR COLLECTION_ID REVISION OUTPUT | build-v3 [--resources DIR] [--aliases FILE] [--overrides FILE] [--libretro-index HTML --as-of DATE [--no-intro SNAPSHOT] | --mapping FILE [--track-open]] OLD NEW | match-boxart --as-of DATE [--no-intro SNAPSHOT] [--aliases CSV] PACK INDEX_HTML | pack [--previous PACK] MANIFEST DIR OUTPUT | {compare|validate-update} OLD NEW"
 
 func buildCommand(args []string) error {
 	switch args[0] {
@@ -49,6 +49,7 @@ func buildCommand(args []string) error {
 		opts.StringVar(&o.AsOf, "as-of", "", "index retrieval date (YYYY-MM-DD)")
 		snapshot := opts.String("no-intro", "", "content-addressed NES No-Intro snapshot")
 		opts.StringVar(&o.Resources, "resources", "resources/artwork", "artwork resource root")
+		opts.BoolVar(&o.TrackOpen, "track-open", false, "enable track-open references from a private NES Zophar path mapping")
 		opts.StringVar(&o.Mapping, "mapping", "", "local mapping with HTTPS prefix")
 		opts.StringVar(&o.Aliases, "aliases", "", "regional alias CSV")
 		opts.StringVar(&o.Overrides, "overrides", "", "curated cover CSV")

@@ -51,7 +51,13 @@ type BoxArt struct {
 
 var coverName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,119}\.(jpg|png)$`)
 
-const LibretroProvider = "Libretro Thumbnails"
+const (
+	LibretroProvider = "Libretro Thumbnails"
+	ZopharProvider   = "Zophar's Domain"
+	TrackOpen        = "track-open"
+)
+
+var trackName = regexp.MustCompile(`^nes_[A-Za-z0-9][A-Za-z0-9_-]{0,115}\.jpg$`)
 
 // LibretroBase is a closed per-console allowlist. The host and directory
 // are never inferred from an archive, an index entry or a URL parser.
@@ -98,24 +104,43 @@ func ResolveCover(console, base, name string) (string, error) {
 	return u.String(), nil
 }
 
-func (a *BoxArt) validateSource(console string) error {
-	switch a.BaseURL {
-	case NESBase:
-		if console == "nes" && a.Access == "offline-only" && a.Index == nil {
-			return nil
+// Each access mode selects one closed profile. The prefix alone never
+// upgrades a legacy mapping or selects a network-capable profile.
+func (a *BoxArt) profile(console string) (*regexp.Regexp, error) {
+	switch a.Access {
+	case TrackOpen:
+		if console == "nes" && a.BaseURL == NESBase && a.Provider == ZopharProvider && a.Index == nil {
+			return trackName, nil
 		}
-	case StudyBase:
-		if a.Access == "test-only" && a.Index == nil {
-			return nil
+	case "offline-only":
+		if console == "nes" && a.BaseURL == NESBase && a.Index == nil {
+			return coverName, nil
 		}
-	case LibretroBase(console):
-		if a.BaseURL != "" && a.Provider == LibretroProvider && a.Access == "on-demand" && a.Index != nil && artworkDigest.MatchString(a.Index.SHA256) {
+	case "test-only":
+		if a.BaseURL == StudyBase && a.Index == nil {
+			return coverName, nil
+		}
+	case "on-demand":
+		if a.BaseURL != "" && a.BaseURL == LibretroBase(console) && a.Provider == LibretroProvider && a.Index != nil && artworkDigest.MatchString(a.Index.SHA256) {
 			if _, err := time.Parse(time.DateOnly, a.Index.AsOf); err == nil {
-				return nil
+				return libretroName, nil
 			}
 		}
 	}
-	return fmt.Errorf("invalid artwork provider, access policy or index provenance")
+	return nil, fmt.Errorf("invalid artwork provider, access policy or index provenance")
+}
+
+// CheckCover applies the complete manifest profile even to input rows that
+// would later be dropped by reconciliation.
+func (a *BoxArt) CheckCover(console, name string) error {
+	grammar, err := a.profile(console)
+	if err != nil {
+		return err
+	}
+	if !grammar.MatchString(name) {
+		return fmt.Errorf("invalid artwork filename for %s", a.Access)
+	}
+	return nil
 }
 
 func (m *Manifest) validateArtwork(read func(string) ([]byte, error)) error {
@@ -128,17 +153,12 @@ func (m *Manifest) validateArtwork(read func(string) ([]byte, error)) error {
 		if m.BoxArt == nil {
 			return fmt.Errorf("missing box art source")
 		}
-		if _, err := ResolveCover(m.Console, m.BoxArt.BaseURL, *g.Cover); err != nil {
+		if err := m.BoxArt.CheckCover(m.Console, *g.Cover); err != nil {
 			return fmt.Errorf("%s: %w", g.ID, err)
 		}
 	}
 	if a := m.BoxArt; a != nil && (!used || !label(a.Provider) || !label(a.Rights)) {
 		return fmt.Errorf("unused or incomplete box art source")
-	}
-	if a := m.BoxArt; a != nil {
-		if err := a.validateSource(m.Console); err != nil {
-			return err
-		}
 	}
 	a := m.ConsoleImage
 	if a == nil {

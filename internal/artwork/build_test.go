@@ -82,3 +82,52 @@ func TestBuild(t *testing.T) {
 		}
 	}
 }
+
+func TestTrackOpenBuild(t *testing.T) {
+	const old = "../../examples/libretro-v3.cirruspack"
+	const row = "music/study.nsf,nes_cirrus_synthetic_study.jpg\n"
+	const header = pack.NESBase + "\n"
+	out := func() string { return filepath.Join(t.TempDir(), "new") }
+	opts := Options{TrackOpen: true, Resources: "../../resources/artwork", Mapping: input(t, header+row)}
+	file := out()
+	r, err := Build(old, file, opts)
+	if err != nil || r.Matched != 1 {
+		t.Fatal(err, r)
+	}
+	m, err := pack.Read(file)
+	if err != nil || m.BoxArt.Access != pack.TrackOpen || m.BoxArt.Index != nil || m.Revision != 5 || *m.Games[0].Cover != "nes_cirrus_synthetic_study.jpg" {
+		t.Fatal(err, m)
+	}
+	for _, bad := range []string{"", pack.StudyBase + "\n" + row, pack.LibretroBase("nes") + "\n" + row, header + "music/missing.nsf,\n", header + "A Study,nes_test.jpg\n", header + "music/study.nsf,study.jpg\n", header + "music/study.nsf,nes_wrong.png\n"} {
+		o := opts
+		if bad == "" {
+			o.Mapping = ""
+		} else {
+			o.Mapping = input(t, bad)
+		}
+		if _, err = Build(old, out(), o); err == nil {
+			t.Fatal("accepted", bad)
+		}
+	}
+	for _, change := range []func(*Options){
+		func(o *Options) { o.Aliases = o.Mapping }, func(o *Options) { o.Overrides = o.Mapping }, func(o *Options) { o.LibretroIndex = o.Mapping },
+	} {
+		o := opts
+		change(&o)
+		if _, err = Build(old, out(), o); err == nil {
+			t.Fatal("accepted incompatible options")
+		}
+	}
+	for _, rows := range []string{"music/study.nsf,\n", row + "music/study.nsf,nes_other.jpg\n"} {
+		file := out()
+		opts.Mapping = input(t, header+rows)
+		r, err := Build(old, file, opts)
+		if err != nil || r.Matched != 0 || r.BlankRows+len(r.Ambiguous) != 1 {
+			t.Fatal(err, r)
+		}
+		m, err := pack.Read(file)
+		if err != nil || m.BoxArt != nil || m.Games[0].Cover != nil {
+			t.Fatal("retained stale reference", err)
+		}
+	}
+}
