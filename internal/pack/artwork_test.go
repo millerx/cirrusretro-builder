@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -264,6 +265,54 @@ func TestTrackOpenProfile(t *testing.T) {
 		change(&b)
 		if b.CheckCover("nes", name) == nil {
 			t.Errorf("accepted %+v", b)
+		}
+	}
+}
+
+// This CC0 mock response is shared with Player 0.5.11's checkCommentStudy.
+// Player exercises the remote decoder. Builder only validates console members.
+func TestConsoleRejectsRemoteJPEGComment(t *testing.T) {
+	study, err := os.ReadFile("../../examples/comment-study.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const digest = "660cba62dcaede5225cb1719af5e955a6a98dc36e1b04c8d68fd3e9e6c345bbd"
+	if fmt.Sprintf("%x", sha256.Sum256(study)) != digest {
+		t.Fatal("unexpected Player comment study")
+	}
+	// SOI + APP0, then a COM with 57 payload bytes including a false EOI.
+	const start = 20
+	if !bytes.Equal(study[start:start+4], []byte{0xff, 0xfe, 0, 59}) {
+		t.Fatal("expected COM after APP0")
+	}
+	end := start + 2 + int(binary.BigEndian.Uint16(study[start+2:]))
+	if !bytes.Contains(study[start+4:end], []byte{0xff, 0xd9, 0, 0x80}) {
+		t.Fatal("missing opaque test bytes")
+	}
+	// Isolate the marker rule with otherwise identical, correctly hashed bytes.
+	_, m := unpackFixture(t, "track-open-v3")
+	m.ConsoleImage.Path, m.ConsoleImage.MediaType = jpegPath, "image/jpeg"
+	validate := func(b []byte) error {
+		m.ConsoleImage.SHA256 = fmt.Sprintf("%x", sha256.Sum256(b))
+		return m.validateArtwork(func(path string) ([]byte, error) {
+			if path != jpegPath {
+				t.Fatal(path)
+			}
+			return b, nil
+		})
+	}
+	plain := slices.Concat(study[:start], study[end:])
+	if err := validate(plain); err != nil {
+		t.Fatal("uncommented control", err)
+	}
+	for name, b := range map[string][]byte{
+		"valid remote COM": study,
+		"empty":            slices.Concat(study[:start], []byte{255, 254, 0, 2}, study[end:]),
+		"underlength":      slices.Concat(study[:start], []byte{255, 254, 0, 1}, study[end:]),
+		"truncated":        study[:end-1],
+	} {
+		if err := validate(b); err == nil {
+			t.Errorf("accepted %s in console JPEG", name)
 		}
 	}
 }

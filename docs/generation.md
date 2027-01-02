@@ -88,7 +88,7 @@ cirrus validate-update "$old" "$new"
 cirrus compare "$old" "$new"
 ```
 
-Keep the source mapping and its checksum privately. Compare each resulting game assignment with the owner file. Keep the accepted package and wait for a compatible Player before installation.
+Keep the source mapping and its checksum privately. Compare each resulting game assignment with the owner file. Keep the accepted package. Player 0.5.11 build 30 supports the existing bindings without a package revision for remote JPEG comments.
 
 ### Libretro on-demand references
 
